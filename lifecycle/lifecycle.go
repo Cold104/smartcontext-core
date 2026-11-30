@@ -4,6 +4,7 @@
 package lifecycle
 
 import (
+	"sort"
 	"strings"
 	"time"
 
@@ -22,18 +23,32 @@ func PackContext(req core.PackRequest) core.PackResult {
 		// Explicit caller sticky_names always win; otherwise reuse persisted names
 		// only for the same task (task_hash) or within StickyTTL (mid-task drift).
 		if StickySessionEnabled() && len(req.StickyNames) == 0 {
-			req.StickyNames = LoadStickyNamesFor(home, HashTask(req.Task), time.Now())
+			names, sameTask := LoadStickyCarry(home, HashTask(req.Task), time.Now())
+			if sameTask {
+				req.StickyNames = names
+			} else {
+				req.CarriedNames = names
+			}
 		}
+		prefs := LoadTriagePrefs(home)
+		req.PinnedNames, req.ExcludeNames = triageNames(prefs)
+		req.ReserveTokens = offloadHintReserve(req)
 
 		start := time.Now()
 		result := core.PackContext(req, version.Version)
-		result = applyTriageToPack(result, LoadTriagePrefs(home))
+		if result.Error != "" {
+			return result
+		}
+		// Save in selection order, not triage display order: a same-task re-pack
+		// must spend the budget in the same order to stay byte-identical.
+		stickyNames := result.SelectedNames
+		result = applyTriageToPack(result, prefs)
 		result = applyOffloadRecallHint(result, home)
 		latencyMS := float64(time.Since(start).Microseconds()) / 1000.0
 
 		RecordPackEvent(NewPackEvent(result, latencyMS, SourceMCP, HashTask(req.Task)), home)
-		if StickySessionEnabled() && len(result.SelectedNames) > 0 {
-			_ = SaveStickyNames(result.SelectedNames, HashTask(req.Task), home)
+		if StickySessionEnabled() && len(stickyNames) > 0 {
+			_ = SaveStickyNames(stickyNames, HashTask(req.Task), home)
 		}
 
 		if result.Note == "" {
@@ -49,6 +64,33 @@ func PackContext(req core.PackRequest) core.PackResult {
 		result.Note = "lifecycle disabled (SMARTCONTEXT_LIFECYCLE)"
 	}
 	return result
+}
+
+// triageNames returns pinned and deprecated skill names (sorted).
+func triageNames(prefs TriagePrefs) (pinned, deprecated []string) {
+	for name, e := range prefs.Skills {
+		switch e.Status {
+		case "pin":
+			pinned = append(pinned, name)
+		case "deprecate":
+			deprecated = append(deprecated, name)
+		}
+	}
+	sort.Strings(pinned)
+	sort.Strings(deprecated)
+	return pinned, deprecated
+}
+
+// offloadHintReserveTokens is kept free for the offload recall hint in normal
+// budgets. It is reserved whether or not a hint exists, so an offload between
+// two packs of the same task does not change markdown_stable.
+const offloadHintReserveTokens = 128
+
+func offloadHintReserve(req core.PackRequest) int {
+	if !OffloadEnabled() || (req.BudgetTokens > 0 && req.BudgetTokens < core.BudgetTierSuperSaver) {
+		return 0
+	}
+	return offloadHintReserveTokens
 }
 
 func applyTriageToPack(result core.PackResult, prefs TriagePrefs) core.PackResult {
@@ -84,7 +126,8 @@ func applyTriageToPack(result core.PackResult, prefs TriagePrefs) core.PackResul
 
 // applyOffloadRecallHint injects last offload path+preview into markdown_dynamic.
 func applyOffloadRecallHint(result core.PackResult, home string) core.PackResult {
-	hint := FormatOffloadRecallHint(home)
+	// Core's budget gate left ReserveTokens free; never push the pack over it.
+	hint := formatOffloadRecallHintWithin(home, result.BudgetTokens*4-len(result.Markdown)-1)
 	if hint == "" {
 		return result
 	}

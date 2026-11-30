@@ -64,6 +64,17 @@ func LoadStickyNames(home string) []string {
 	return st.SelectedNames
 }
 
+// LoadStickyCarry is LoadStickyNamesFor plus whether the names belong to the
+// same task (task_hash match). Same-task names are re-packed first; names from
+// a different task within the TTL may only fill what fresh rank hits leave.
+func LoadStickyCarry(home, taskHash string, now time.Time) (names []string, sameTask bool) {
+	st, ok := loadStickyState(home)
+	if !ok {
+		return nil, false
+	}
+	return LoadStickyNamesFor(home, taskHash, now), taskHash != "" && st.TaskHash == taskHash
+}
+
 // LoadStickyNamesFor returns persisted sticky names only when they belong to
 // the current task:
 //

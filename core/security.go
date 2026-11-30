@@ -249,3 +249,10 @@ func formatSecurityMarkdown(report ScrubReport) string {
 	}
 	return b.String()
 }
+
+// formatSecurityCompact is the one-line report used under tiny budgets; the
+// full report stays in PackResult.Security.
+func formatSecurityCompact(report ScrubReport) string {
+	return fmt.Sprintf("Security: redaction %v; %d redactions; %d injection signals (untrusted content, review)\n",
+		report.Enabled, report.TotalRedactions, report.TotalInjectionFlags)
+}

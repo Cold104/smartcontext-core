@@ -23,6 +23,15 @@ type PackRequest struct {
 	// StickyNames are skill/rule names to force-include across mid-task re-packs
 	// (goal recoverability). Merged ahead of fresh rank hits.
 	StickyNames []string
+	// CarriedNames are names persisted by a pack for a different task. They
+	// only fill skill slots and budget that fresh rank hits leave free.
+	CarriedNames []string
+	// PinnedNames (triage pin) fill skill slots that are still free after that.
+	PinnedNames []string
+	// ExcludeNames (triage deprecate) are never selected.
+	ExcludeNames []string
+	// ReserveTokens keeps part of the budget free for text the caller appends.
+	ReserveTokens int
 	// PointerHandoff opts into WS7 hash/pointer pack meta (also env SMARTCONTEXT_POINTER_HANDOFF).
 	PointerHandoff bool
 	// ASTFilter opts into WS10 Core AST stub hop (also env SMARTCONTEXT_AST_FILTER).
@@ -48,8 +57,8 @@ type PackItem struct {
 	// Sticky is true when the item was force-included via sticky names
 	// (explicit or session) rather than selected by rank alone.
 	Sticky bool `json:"sticky,omitempty"`
-	// EstimatedTokens is the card (+ body when included) cost under the same
-	// ~4 chars/token heuristic the budget gate uses (EstimateTokens).
+	// EstimatedTokens is the rendered card (+ body when included) cost under the
+	// same ~4 chars/token heuristic the budget gate uses (EstimateTokens).
 	EstimatedTokens int `json:"estimated_tokens"`
 }
 
@@ -76,7 +85,9 @@ type PackResult struct {
 	MarkdownDynamic string      `json:"markdown_dynamic,omitempty"`
 	Security        ScrubReport `json:"security"`
 	Version         string      `json:"version,omitempty"`
-	Note            string      `json:"note"`
+	// Error is set when no pack was built (e.g. an invalid budget).
+	Error string `json:"error,omitempty"`
+	Note  string `json:"note"`
 }
 
 type scoredEntry struct {
@@ -129,14 +140,21 @@ func PackContext(req PackRequest, version string) PackResult {
 			Roots:        cat.Roots,
 			RootCount:    len(cat.Roots),
 			Version:      version,
+			Error:        "budget error: " + err.Error(),
 			Note:         "budget error: " + err.Error(),
 			Markdown:     "# SmartContext pack\n\nbudget error: " + err.Error() + "\n",
 		}
 	}
 
-	selected := rankAndSelect(entries, req.Task, req.TopN)
-	selected = mergeStickySelections(entries, selected, req.StickyNames, req.TopN, req.Task)
-	items, used, scrub := fitItemsToBudget(req.Task, selected, budget.BudgetTokens, req.IncludeBodies, DefaultBodyChars, redact)
+	catalogSize := len(entries)
+	empty := catalogSize == 0
+	entries = excludeNames(entries, req.ExcludeNames)
+	selected := selectEntries(entries, req)
+	f := fitter{
+		task: req.Task, version: version, roots: cat.Roots, budget: budget,
+		reserveTokens: req.ReserveTokens, includeBodies: req.IncludeBodies, redact: redact,
+	}
+	items, scrub := f.fit(selected)
 	RenumberItems(items)
 
 	names := make([]string, 0, len(items))
@@ -145,24 +163,33 @@ func PackContext(req PackRequest, version string) PackResult {
 	}
 	related := CollectRelatedNames(items)
 
-	empty := len(entries) == 0
-	// G-1 Prompt-Cache Aligned: reuse markdown_stable when selected_names set
-	// (+ version) is unchanged; always rebuild markdown_dynamic for the task.
-	memoKey := StableMemoKey(names, version)
-	var stable, dynamic string
-	if cached, ok := lookupStableMemo(memoKey); ok {
-		stable = cached
-		dynamic = formatPackMarkdownDynamic(req.Task, items, related, cat.Roots, empty, budget, used, scrub)
-	} else {
+	// G-1 Prompt-Cache Aligned: reuse markdown_stable when the selected items
+	// (+ version) are unchanged; always rebuild markdown_dynamic for the task.
+	memoKey := stableContentKey(items, names, version, empty)
+	stable, ok := lookupStableMemo(memoKey)
+	if !ok {
 		stable = formatPackMarkdownStable(items, version, empty)
-		dynamic = formatPackMarkdownDynamic(req.Task, items, related, cat.Roots, empty, budget, used, scrub)
 		storeStableMemo(memoKey, stable)
+	}
+	dynamic := ""
+	used := budget.BudgetTokens
+	for range 2 { // second pass prints the measured total
+		dynamic = formatPackMarkdownDynamic(req.Task, items, related, cat.Roots, empty, budget, used, scrub)
+		used = EstimateTokens(stable + dynamic)
 	}
 	md := stable + dynamic
 
 	note := "v1.3: Prompt-Cache Aligned stable reuse + OS-aware IDF + budget tiers + scrub"
 	if empty {
 		note = "v1.3: empty catalog (no SKILL.md under roots)"
+	}
+	if budget.RequestedTokens > 0 {
+		note += fmt.Sprintf("; budget capped at %d (requested %d)", BudgetPolicyMax, budget.RequestedTokens)
+	}
+	if EstimateTokens(md) > budget.BudgetTokens {
+		note += "; budget_tokens is below the pack overhead"
+	} else if len(items) < len(selected) {
+		note += fmt.Sprintf("; %d candidate(s) did not fit the budget", len(selected)-len(items))
 	}
 
 	return PackResult{
@@ -173,7 +200,7 @@ func PackContext(req PackRequest, version string) PackResult {
 		NaiveTokens:     budget.NaiveTokens,
 		EstimatedTokens: EstimateTokens(md),
 		SelectedCount:   len(items),
-		CatalogSize:     len(entries),
+		CatalogSize:     catalogSize,
 		EmptyCatalog:    empty,
 		SelectedNames:   names,
 		Related:         related,
@@ -189,76 +216,19 @@ func PackContext(req PackRequest, version string) PackResult {
 	}
 }
 
-// mergeStickySelections forces sticky names (when present in the catalog) ahead of
-// ranked hits so mid-task re-packs do not drop goal skills when phrasing drifts.
-//
-// Sticky items keep their real rank score (for telemetry / Pro manifests) and
-// are flagged sticky; their precedence comes from list position, which
-// fitItemsToBudget preserves, not from a pinned score.
-func mergeStickySelections(entries []Entry, ranked []scoredEntry, sticky []string, topN int, task string) []scoredEntry {
-	if len(sticky) == 0 {
-		return ranked
+func excludeNames(entries []Entry, names []string) []Entry {
+	if len(names) == 0 {
+		return entries
 	}
-	byName := make(map[string]Entry, len(entries))
+	drop := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		drop[n] = struct{}{}
+	}
+	out := make([]Entry, 0, len(entries))
 	for _, e := range entries {
-		byName[strings.ToLower(e.Name)] = e
-	}
-	var realScore map[string]float64
-	scoreOf := func(e Entry) float64 {
-		for _, s := range ranked {
-			if strings.EqualFold(s.entry.Name, e.Name) && s.entry.Kind == e.Kind {
-				return s.score
-			}
+		if _, ok := drop[e.Name]; !ok {
+			out = append(out, e)
 		}
-		if realScore == nil {
-			realScore = make(map[string]float64, len(entries))
-			for _, s := range scoreAll(entries, task, HostOSCanonical()) {
-				realScore[CatalogKey(s.entry.Kind, s.entry.Name)] = s.score
-			}
-		}
-		return realScore[CatalogKey(e.Kind, e.Name)]
-	}
-	seen := map[string]struct{}{}
-	var out []scoredEntry
-	for _, name := range sticky {
-		key := strings.ToLower(strings.TrimSpace(name))
-		if key == "" {
-			continue
-		}
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		e, ok := byName[key]
-		if !ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, scoredEntry{entry: e, score: scoreOf(e), sticky: true}) // position pins ahead of IDF hits
-	}
-	skillSlots := topN
-	if skillSlots <= 0 {
-		skillSlots = 5
-	}
-	stickySkills := 0
-	for _, s := range out {
-		if strings.ToLower(s.entry.Kind) != "rule" {
-			stickySkills++
-		}
-	}
-	for _, s := range ranked {
-		key := strings.ToLower(s.entry.Name)
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		isRule := strings.ToLower(s.entry.Kind) == "rule"
-		if !isRule {
-			if stickySkills >= skillSlots {
-				continue
-			}
-			stickySkills++
-		}
-		seen[key] = struct{}{}
-		out = append(out, s)
 	}
 	return out
 }
@@ -340,39 +310,61 @@ func formatPackMarkdownStable(items []PackItem, version string, empty bool) stri
 		stab.WriteString("(none selected)\n\n")
 	} else {
 		sorted := append([]PackItem(nil), items...)
-		sort.SliceStable(sorted, func(i, j int) bool {
-			if sorted[i].Name == sorted[j].Name {
-				return sorted[i].Kind < sorted[j].Kind
-			}
-			return sorted[i].Name < sorted[j].Name
-		})
+		sort.SliceStable(sorted, func(i, j int) bool { return lessStable(sorted[i], sorted[j]) })
 		for _, item := range sorted {
-			stab.WriteString(fmt.Sprintf("### %s\n\n", item.Name))
-			stab.WriteString(fmt.Sprintf("- **kind**: %s\n", item.Kind))
-			stab.WriteString(fmt.Sprintf("- **path**: `%s`\n", item.Path))
-			if item.Description != "" {
-				stab.WriteString(fmt.Sprintf("- **description**: %s\n", item.Description))
-			}
-			if len(item.Related) > 0 {
-				stab.WriteString(fmt.Sprintf("- **related**: %s\n", strings.Join(item.Related, ", ")))
-			}
-			if item.Body != "" {
-				stab.WriteString("\n")
-				stab.WriteString(item.Body)
-				stab.WriteString("\n")
-			}
-			stab.WriteString("\n")
+			stab.WriteString(formatPackItem(item))
 		}
 	}
 	return stab.String()
+}
+
+// formatPackItem renders one card (+ body) of the stable block.
+func formatPackItem(item PackItem) string {
+	var b strings.Builder
+	b.WriteString(fmt.Sprintf("### %s\n\n", item.Name))
+	b.WriteString(fmt.Sprintf("- **kind**: %s\n", item.Kind))
+	b.WriteString(fmt.Sprintf("- **path**: `%s`\n", item.Path))
+	if item.Description != "" {
+		b.WriteString(fmt.Sprintf("- **description**: %s\n", item.Description))
+	}
+	if len(item.Related) > 0 {
+		b.WriteString(fmt.Sprintf("- **related**: %s\n", strings.Join(item.Related, ", ")))
+	}
+	if item.Body != "" {
+		b.WriteString("\n")
+		b.WriteString(item.Body)
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// clipTaskEcho bounds the task text echoed in the dynamic tail to a quarter of
+// the budget, so a pasted log or diff cannot crowd out the skills.
+func clipTaskEcho(task string, budgetTokens int) string {
+	const mark = "… [task truncated for token budget]"
+	limit := max(160, budgetTokens)
+	if len(task) <= limit {
+		return task
+	}
+	return clipUTF8(task, limit-len(mark)) + mark
 }
 
 // formatPackMarkdownDynamic builds the episodic (per-call) suffix.
 func formatPackMarkdownDynamic(task string, items []PackItem, related []string, roots []string, empty bool, budget BudgetResolution, used int, scrub ScrubReport) string {
 	var dyn strings.Builder
 	dyn.WriteString("## Call context\n\n")
-	dyn.WriteString(fmt.Sprintf("- **task**: %s\n", task))
+	dyn.WriteString(fmt.Sprintf("- **task**: %s\n", clipTaskEcho(task, budget.BudgetTokens)))
 	dyn.WriteString(fmt.Sprintf("- **budget_tokens**: %d\n", budget.BudgetTokens))
+	if compactTail(budget) {
+		names := make([]string, 0, len(items))
+		for _, it := range items {
+			names = append(names, it.Name)
+		}
+		dyn.WriteString(fmt.Sprintf("- **selected_names**: %s\n\n", strings.Join(names, ", ")))
+		dyn.WriteString(formatSecurityCompact(scrub))
+		return dyn.String()
+	}
 	if budget.BudgetPreset != "" {
 		dyn.WriteString(fmt.Sprintf("- **budget_preset**: %s\n", budget.BudgetPreset))
 	}

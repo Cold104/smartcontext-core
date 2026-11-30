@@ -16,6 +16,7 @@ type Frontmatter struct {
 	Aliases     []string
 	AppliesTo   []string // rules: which skills/tags this limits
 	GovernedBy  []string // skills: which rules govern this workflow
+	AlwaysApply bool     // rules: attach to every pack
 	Raw         map[string]string
 }
 
@@ -64,6 +65,7 @@ func ParseSkillFrontmatter(text string) Frontmatter {
 	fm.Aliases = ParseStringList(raw["aliases"])
 	fm.AppliesTo = ParseStringList(raw["applies_to"])
 	fm.GovernedBy = ParseStringList(raw["governed_by"])
+	fm.AlwaysApply = strings.EqualFold(firstNonEmpty(raw["alwaysApply"], raw["always_apply"]), "true")
 	return fm
 }
 

@@ -188,7 +188,8 @@ func applyOSPreference(score float64, entryOS, hostOS string) float64 {
 	}
 	if entryOS == hostOS {
 		if score <= 0 {
-			return osMatchBoost * 0.5
+			// OS alone is not relevance: it only amplifies a real match.
+			return score
 		}
 		return score + osMatchBoost
 	}
@@ -260,6 +261,16 @@ func partitionSkillsRules(entries []Entry) (skills, rules []Entry) {
 }
 
 func ruleAppliesTo(rule Entry, selected []Entry) bool {
+	if rule.AlwaysApply {
+		return true
+	}
+	for _, s := range selected {
+		for _, g := range s.GovernedBy {
+			if strings.EqualFold(strings.TrimSpace(g), rule.Name) {
+				return true
+			}
+		}
+	}
 	if len(rule.AppliesTo) == 0 {
 		// No applies_to → global guardrail; attach when any skill selected.
 		return len(selected) > 0
@@ -293,63 +304,159 @@ func ruleAppliesTo(rule Entry, selected []Entry) bool {
 	return false
 }
 
-// rankAndSelect ranks skills for the workflow (IDF + alias/trigger/OS), then
-// attaches rules whose applies_to matches selected skills/tags (or global).
+// rankSkills returns skills with a positive score for the task (IDF +
+// alias/trigger/OS), best first. Zero-score skills carry no selection signal
+// and are never returned, so an unrelated task yields an empty list.
 // Deterministic tie-break: score ↓, name ↑, path ↑.
-// When every skill score is 0, keeps discovery order (demo-friendly zero-hit packs).
-func rankAndSelect(entries []Entry, task string, topN int) []scoredEntry {
-	if topN <= 0 || len(entries) == 0 {
+func rankSkills(entries []Entry, task string, topN int) []scoredEntry {
+	skills, _ := partitionSkillsRules(entries)
+	if topN <= 0 || len(skills) == 0 {
 		return nil
 	}
-	hostOS := HostOSCanonical()
-	skills, rules := partitionSkillsRules(entries)
+	scored := scoreAll(skills, task, HostOSCanonical())
+	hits := scored[:0]
+	for _, s := range scored {
+		if s.score > 0 {
+			hits = append(hits, s)
+		}
+	}
+	sort.SliceStable(hits, func(i, j int) bool {
+		return compareScored(hits[i], hits[j])
+	})
+	if len(hits) > topN {
+		hits = hits[:topN]
+	}
+	return hits
+}
 
-	var rankedSkills []scoredEntry
-	if len(skills) > 0 {
-		scored := scoreAll(skills, task, hostOS)
-		anyHit := false
-		for _, s := range scored {
-			if s.score > 0 {
-				anyHit = true
-				break
+// attachRules returns the rules that govern the selected skills (applies_to,
+// the skill's governed_by, or global) plus always-apply rules (alwaysApply or
+// applies_to: *), which attach even when no skill is selected.
+func attachRules(entries []Entry, task string, selected []Entry) []scoredEntry {
+	_, rules := partitionSkillsRules(entries)
+	var matched []scoredEntry
+	for _, r := range rules {
+		if !ruleAppliesTo(r, selected) {
+			continue
+		}
+		sc := scoreAll([]Entry{r}, task, HostOSCanonical())[0].score
+		// Keep attached rules discoverable but below primary skills unless strong hit.
+		if sc < 0.01 {
+			sc = 0.01
+		}
+		matched = append(matched, scoredEntry{entry: r, score: sc})
+	}
+	sort.SliceStable(matched, func(i, j int) bool {
+		return compareScored(matched[i], matched[j])
+	})
+	return matched
+}
+
+// rankAndSelect is selectEntries without sticky, carried or pinned names.
+func rankAndSelect(entries []Entry, task string, topN int) []scoredEntry {
+	return selectEntries(entries, PackRequest{Task: task, TopN: topN})
+}
+
+// selectEntries orders pack candidates; the fitter spends the budget in this
+// order:
+//
+//  1. explicit / same-task sticky names (may exceed TopN),
+//  2. fresh positive-score skills, up to TopN skills,
+//  3. rules attached to 1 and 2 (rules never use a skill slot),
+//  4. names carried over from a different task, then triage pins, only in
+//     skill slots that are still free,
+//  5. rules attached only because of 4.
+//
+// Sticky/carried/pinned items keep their real rank score (for telemetry / Pro
+// manifests); their precedence comes from list position only.
+func selectEntries(entries []Entry, req PackRequest) []scoredEntry {
+	topN := req.TopN
+	if topN <= 0 {
+		topN = 5
+	}
+	// A skill and a rule may share a name; a bare sticky name means the skill
+	// (the rule still attaches through attachRules).
+	byName := make(map[string]Entry, len(entries))
+	for _, e := range entries {
+		key := strings.ToLower(e.Name)
+		if prev, ok := byName[key]; ok && !isRule(prev) {
+			continue
+		}
+		byName[key] = e
+	}
+	var realScore map[string]float64
+	scoreOf := func(e Entry) float64 {
+		if realScore == nil {
+			// Same corpora as ranking: skills are scored against skills only.
+			realScore = make(map[string]float64, len(entries))
+			skills, rules := partitionSkillsRules(entries)
+			for _, group := range [][]Entry{skills, rules} {
+				for _, s := range scoreAll(group, req.Task, HostOSCanonical()) {
+					realScore[CatalogKey(s.entry.Kind, s.entry.Name)] = s.score
+				}
 			}
 		}
-		if anyHit {
-			sort.SliceStable(scored, func(i, j int) bool {
-				return compareScored(scored[i], scored[j])
-			})
-		}
-		if len(scored) > topN {
-			scored = scored[:topN]
-		}
-		rankedSkills = scored
+		return realScore[CatalogKey(e.Kind, e.Name)]
 	}
 
-	selectedEntries := make([]Entry, 0, len(rankedSkills))
-	for _, s := range rankedSkills {
-		selectedEntries = append(selectedEntries, s.entry)
+	var out []scoredEntry
+	var skills []Entry
+	seen := map[string]struct{}{}
+	add := func(s scoredEntry) {
+		key := CatalogKey(s.entry.Kind, s.entry.Name)
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		out = append(out, s)
+		if !isRule(s.entry) {
+			skills = append(skills, s.entry)
+		}
+	}
+	lookup := func(name string) (Entry, bool) {
+		e, ok := byName[strings.ToLower(strings.TrimSpace(name))]
+		return e, ok
+	}
+	fill := func(names []string) {
+		for _, name := range names {
+			if len(skills) >= topN {
+				return
+			}
+			// Rules are never carried by name: they re-attach via the skills
+			// they govern, so a stale guardrail cannot pad another task.
+			if e, ok := lookup(name); ok && !isRule(e) {
+				add(scoredEntry{entry: e, score: scoreOf(e), sticky: true})
+			}
+		}
 	}
 
-	out := append([]scoredEntry(nil), rankedSkills...)
-	if len(rules) > 0 && len(selectedEntries) > 0 {
-		var matched []scoredEntry
-		for _, r := range rules {
-			if !ruleAppliesTo(r, selectedEntries) {
-				continue
-			}
-			sc := scoreAll([]Entry{r}, task, hostOS)[0].score
-			// Keep attached rules discoverable but below primary skills unless strong hit.
-			if sc < 0.01 {
-				sc = 0.01
-			}
-			matched = append(matched, scoredEntry{entry: r, score: sc})
+	for _, name := range req.StickyNames {
+		if e, ok := lookup(name); ok {
+			add(scoredEntry{entry: e, score: scoreOf(e), sticky: true})
 		}
-		sort.SliceStable(matched, func(i, j int) bool {
-			return compareScored(matched[i], matched[j])
-		})
-		out = append(out, matched...)
+	}
+	for _, s := range rankSkills(entries, req.Task, topN) {
+		if len(skills) >= topN {
+			break
+		}
+		add(s)
+	}
+	for _, r := range attachRules(entries, req.Task, skills) {
+		add(r)
+	}
+	fresh := len(skills)
+	fill(req.CarriedNames)
+	fill(req.PinnedNames)
+	if len(skills) > fresh {
+		for _, r := range attachRules(entries, req.Task, skills) {
+			add(r)
+		}
 	}
 	return out
+}
+
+func isRule(e Entry) bool {
+	return strings.ToLower(strings.TrimSpace(e.Kind)) == "rule"
 }
 
 // CollectRelatedNames returns deduped related skill names from selected items

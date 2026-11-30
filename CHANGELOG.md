@@ -2,6 +2,43 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Cross-task sticky no longer displaces fresh hits:** names persisted by a
+  *different* task within the TTL fill only the skill slots and budget that
+  fresh positive-score hits leave free; carried rules re-attach through the
+  skills they govern. Same-task re-packs and explicit `sticky_names` keep their
+  precedence. Trade-off: a reworded task can now change the selected set, so
+  `markdown_stable` may miss the provider cache; pass `sticky_names` (or repeat
+  the exact task text) to keep the prefix.
+- **No zero-score padding:** skills with no match (including host-OS-only
+  matches) are neither selected nor persisted as sticky; an unrelated task
+  packs only always-apply rules. Explicit `sticky_names`, carried names and
+  triage pins (free slots only) are still honored. Rules now also attach to
+  sticky skills, via a skill's `governed_by`, and always with
+  `alwaysApply: true` or `applies_to: *`.
+- **Budget is the whole pack:** header, call context, security tail, scrub
+  events and the offload recall hint count toward `budget_tokens`; bodies,
+  descriptions and the echoed task are truncated on rune boundaries to fit.
+  Below 512 tokens the tail is compact. A budget smaller than the bare pack
+  overhead still exceeds it and says so in `note`.
+- **Budget cap:** `budget_tokens`, `budget_pct` and `minimum`/`maximum` are
+  capped at 8000 (the `max` tier); the cap is reported in `note`. Previously an
+  explicit `budget_tokens` was documented as exempt.
+- **Stale `markdown_stable`:** the reuse memo is keyed on rendered content, so
+  switching `include_bodies`, changing the budget or editing a skill no longer
+  returns the old block.
+- **Triage deprecate:** deprecated skills are excluded before selection (they
+  stayed in the markdown and used budget).
+- **MCP errors:** budget errors set `isError` (also for an unknown preset with
+  an empty catalog); an unknown `format` is rejected before any state changes.
+- **Same-name skill and rule:** a sticky re-pack keeps both.
+
+### Added (API)
+
+- `PackRequest.CarriedNames`, `PinnedNames`, `ExcludeNames`, `ReserveTokens`;
+  `PackResult.Error`; `core.BudgetPolicyMax`; `lifecycle.LoadStickyCarry`.
+
 ## [1.3.1] — 2026-12-13
 
 Bug fixes, public repository cleanup, removal of remote telemetry, a

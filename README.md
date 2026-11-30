@@ -26,8 +26,8 @@ access. Core never sends data anywhere.
   | `markdown_stable` | Skill and rule bodies | Inject once; re-inject only when `selected_names` changes |
   | `markdown_dynamic` | Task and session details | Replace every turn |
 
-  When the selected set is unchanged, Core reuses the previous stable bytes
-  exactly, so the provider's prefix cache is not broken. See
+  When the selected skills and their contents are unchanged, Core reuses the
+  previous stable bytes exactly, so the provider's prefix cache is not broken. See
   [docs/PREFIX_CACHE_PACK.md](docs/PREFIX_CACHE_PACK.md).
 - **Keeps the selection steady mid-task.** Sticky selection stops skills from
   flapping in and out as the task wording drifts.

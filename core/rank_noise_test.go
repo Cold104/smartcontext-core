@@ -19,13 +19,15 @@ func rankIndex(ranked []scoredEntry, name string) int {
 func TestRankPathOnlyMatchBelowSemanticMatch(t *testing.T) {
 	entries := []Entry{
 		{Name: "path-noise", Kind: "skill", Description: "cooking recipes",
-			Path: "/work/terraform/module/.cursor/skills/path-noise/SKILL.md", OS: "any"},
+			Path: "/work/terraform/module/registry/.cursor/skills/path-noise/SKILL.md", OS: "any"},
 		{Name: "infra-layout", Kind: "skill", Description: "terraform repository layout",
 			Tags: []string{"module"}, Path: "/home/u/.cursor/skills/infra-layout/SKILL.md", OS: "any"},
 		{Name: "unrelated", Kind: "skill", Description: "sourdough bread",
 			Path: "/home/u/.cursor/skills/unrelated/SKILL.md", OS: "any"},
 	}
-	ranked := rankAndSelect(entries, "terraform module", 3)
+	// path-noise matches three query tokens by path, infra-layout only two by
+	// meaning: without the path-only down-weight path-noise would win.
+	ranked := rankAndSelect(entries, "terraform module registry", 3)
 	if pi, si := rankIndex(ranked, "path-noise"), rankIndex(ranked, "infra-layout"); si < 0 || pi < si {
 		t.Fatalf("semantic (description/tags) match must outrank path-only match: %#v", ranked)
 	}

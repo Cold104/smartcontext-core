@@ -209,6 +209,7 @@ func entryFromFile(root, path string) Entry {
 	e.Aliases = fm.Aliases
 	e.AppliesTo = fm.AppliesTo
 	e.GovernedBy = fm.GovernedBy
+	e.AlwaysApply = fm.AlwaysApply
 	if fm.OS != "" {
 		e.OS = fm.OS
 	}

@@ -38,8 +38,9 @@ Opting out of lifecycle **never** grants factory write consent.
 When lifecycle is enabled:
 
 1. Expand task tokens via alias map (`tf` -> `terraform`, ...).
-2. Core discover + simple token rank.
-3. Drop **deprecate**, move **pin** to front of selected items.
+2. Core discover + rank. **deprecate** is never selected; **pin** may fill skill
+   slots that matching skills leave free.
+3. Move **pin** to front of selected items.
 4. Emit local `pack` telemetry per [`TELEMETRY_CONTRACT.md`](TELEMETRY_CONTRACT.md)
    (`task_hash` optional; never raw task text).
 

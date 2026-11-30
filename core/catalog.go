@@ -29,6 +29,9 @@ type Entry struct {
 	Aliases     []string `json:"aliases,omitempty"`
 	AppliesTo   []string `json:"applies_to,omitempty"`  // rules
 	GovernedBy  []string `json:"governed_by,omitempty"` // skills
+	// AlwaysApply (rules; frontmatter alwaysApply/always_apply: true) attaches
+	// the rule to every pack, even when no skill is selected.
+	AlwaysApply bool `json:"always_apply,omitempty"`
 }
 
 // CatalogKey is the deterministic catalog identity: (kind, name), case-insensitive name.

@@ -84,7 +84,7 @@ func evalTasks() []evalTask {
 		{
 			id:       "negative-astronomy",
 			prompt:   "orbital mechanics of exoplanet transit photometry",
-			gold:     nil, // no gold — selection may be non-empty (score-0 discovery order) but must not hit windows-dev as #1 with score>0
+			gold:     nil, // no gold — zero-score skills must not pad the pack
 			negative: true,
 		},
 	}
@@ -217,17 +217,14 @@ func TestPocEvalPackAccuracyAndLatency(t *testing.T) {
 		if last.EmptyCatalog {
 			t.Fatalf("task %s: empty catalog", task.id)
 		}
-		if last.SelectedCount < 1 {
+		if last.SelectedCount < 1 && !task.negative {
 			t.Fatalf("task %s: selected_count=%d", task.id, last.SelectedCount)
 		}
 
 		if task.negative {
-			// Negative: no gold. Fail if a strongly scored windows-dev/token-pack leads.
-			if len(last.Items) > 0 && last.Items[0].Score > 0 {
-				lead := strings.ToLower(last.Items[0].Name)
-				if lead == "windows-dev" || lead == "token-pack" || lead == "hermes-agent-team" {
-					t.Fatalf("negative task %s unexpectedly led with %s score=%.0f", task.id, last.Items[0].Name, last.Items[0].Score)
-				}
+			// Negative: nothing in the catalog matches, so nothing is selected.
+			if last.SelectedCount != 0 {
+				t.Fatalf("negative task %s selected %v", task.id, last.SelectedNames)
 			}
 			t.Logf("task=%s negative ok selected=%v p50_ms=%.3f", task.id, last.SelectedNames, percentile(taskMS, 50))
 			continue
@@ -269,11 +266,8 @@ func TestPocEvalRepackAfterCatalogChange(t *testing.T) {
 	t.Setenv("SMARTCONTEXT_FRIEND_ROOT", "")
 
 	before := PackContext(PackRequest{Task: "brand new omega workflow", TopN: 3}, version.Version)
-	if before.SelectedCount < 1 {
-		t.Fatal("expected non-empty pack before mutation")
-	}
-	if hitAny(before.SelectedNames, []string{"omega-skill"}) {
-		t.Fatal("omega-skill should not exist yet")
+	if before.SelectedCount != 0 {
+		t.Fatalf("no skill matches yet, got %v", before.SelectedNames)
 	}
 
 	writeSkill(t, root, "omega-skill", "Brand new omega workflow patterns for packing", "# Omega")

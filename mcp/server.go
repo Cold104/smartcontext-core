@@ -42,7 +42,7 @@ type packArgs struct {
 	TopN           int      `json:"top_n,omitempty" jsonschema:"Max items to select (default 5)"`
 	BudgetPreset   string   `json:"budget_preset,omitempty" jsonschema:"super_saver|balanced|max|auto|small|medium|large|minimum|maximum"`
 	BudgetPct      float64  `json:"budget_pct,omitempty" jsonschema:"Budget as percent of naive corpus"`
-	BudgetTokens   int      `json:"budget_tokens,omitempty" jsonschema:"Absolute token budget"`
+	BudgetTokens   int      `json:"budget_tokens,omitempty" jsonschema:"Absolute token budget for the whole pack (capped at 8000)"`
 	IncludeBodies  bool     `json:"include_bodies,omitempty" jsonschema:"Include skill bodies when packing"`
 	Roots          []string `json:"roots,omitempty" jsonschema:"Optional workspace or skill roots for this call"`
 	StickyNames    []string `json:"sticky_names,omitempty" jsonschema:"Force-include these skill names (mid-task recoverability)"`
@@ -170,6 +170,11 @@ func makeHandlePackContext(enrich PackEnricher, postStable StablePostProcessor) 
 			}, nil, nil
 		}
 
+		format := strings.ToLower(strings.TrimSpace(args.Format))
+		if format != "" && format != "full" && format != "json" {
+			return toolError(fmt.Sprintf("unknown format %q (want full or json)", args.Format)), nil, nil
+		}
+
 		if args.ClearSticky {
 			_ = lifecycle.ClearStickyNames(lifecycle.Home(""))
 		}
@@ -191,6 +196,9 @@ func makeHandlePackContext(enrich PackEnricher, postStable StablePostProcessor) 
 		}
 
 		plain := lifecycle.PackContext(packReq)
+		if plain.Error != "" {
+			return toolError(plain.Error), nil, nil
+		}
 		if postStable != nil {
 			if stable := postStable(packReq, plain); stable != plain.MarkdownStable {
 				plain = core.ReplaceMarkdownStable(plain, stable)
@@ -217,7 +225,7 @@ func makeHandlePackContext(enrich PackEnricher, postStable StablePostProcessor) 
 		contents := []mcp.Content{
 			&mcp.TextContent{Text: string(payload)},
 		}
-		if strings.ToLower(strings.TrimSpace(args.Format)) != "json" {
+		if format != "json" {
 			contents = append(contents, &mcp.TextContent{Text: markdown})
 		}
 
@@ -324,6 +332,13 @@ func handleRefineList(
 
 	result := lifecycle.ListProposals("", args.Status)
 	return jsonToolResult(result)
+}
+
+func toolError(msg string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{
+		IsError: true,
+		Content: []mcp.Content{&mcp.TextContent{Text: msg}},
+	}
 }
 
 func jsonToolResult(v any) (*mcp.CallToolResult, any, error) {
