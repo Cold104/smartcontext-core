@@ -1,55 +1,50 @@
 # Contributing to SmartContext Core
 
-Thanks for interest in **SmartContext Core** — the Go MCP skill/rule packer
-(Apache-2.0). This repository may still contain Python Forge/compat and
-Pro-bound packages until the public Core extract completes. Please keep
-contributions aligned with the Core fence.
+Thanks for your interest in SmartContext Core, the Go MCP skill/rule packer.
 
-**Boundary:** public Core vs private Pro —
-docs-house `OVERVIEW/OSS_PRO_BOUNDARY.md` (local: `F:/Projects/SmartContext/Docs/OVERVIEW/OSS_PRO_BOUNDARY.md`).
+## Scope
 
-## What belongs in Core PRs
+Contributions are welcome for:
 
-- MCP stdio server, pack/discover/host_info
-- Skill-root discovery and markdown packing (**Depth-0**)
-- Sticky selection, tool-result offload, budgets, scrub
-- Prompt-Cache Aligned `markdown_stable` / `markdown_dynamic` behavior
-- Local telemetry and (when present) opt-in remote aggregates
-- Baseline skills, evals, benches, Core docs
+- The stdio MCP server and its tools (`pack_context`, `discover_skills`,
+  `host_info`, `session_start`, `skills_refine_list`, `offload_tool_result`)
+- Skill/rule discovery, ranking, budgets, sticky selection, and scrubbing
+- Prompt-cache aligned `markdown_stable` / `markdown_dynamic` behavior
+- Tool-result offload
+- Local telemetry
+- Tests, benchmarks, evaluation harnesses, docs, and baseline skills
 
-## What does **not** belong in Core PRs
+Some features belong to the commercial SmartContext Pro edition and won't be
+accepted into Core: skill authoring/harvest, self-learning loops, and
+orchestration. If you're unsure whether an idea fits, open an issue first.
 
-- Factory writes, conversation→skill harvest, self-learn loops
-- Orch / Pro loop, Lathe runtime connectors
-- Stage-2 Depth-1 graphs or multimodal contracts
-- `//go:build pro` fences that hide proprietary source in a public tree
+## Development
 
-Those land in the private **smartcontext-pro** line that imports Core.
+Requires Go 1.27+.
 
-## Development (Go Core)
-
-```powershell
-Set-Location -Path 'go'
+```bash
 go test ./...
-# Windows MCP smoke (no child console flash):
-.\scripts\run_mcp_smoke.ps1
+go vet ./...
+gofmt -l .
 ```
 
-Requirements: Go 1.22+ (developed with Go 1.27 on Windows).
+On Windows, `scripts/run_mcp_smoke.ps1` runs an end-to-end MCP smoke test.
 
 ## Pull requests
 
-1. Prefer focused PRs with tests for pack/lifecycle changes.
-2. Do not add raw task text, skill bodies, or home paths to telemetry events.
-3. Do not claim Depth-1 / multimodal / harvest in Core README or release notes.
-4. Agents never Patent Center submit; disclosure questions go to patent-advisor /
-   the inventor.
+1. Keep PRs focused, and add tests for behavior changes.
+2. Run `gofmt`, `go vet`, and `go test ./...` before pushing. CI runs all three
+   on Linux and Windows.
+3. Never add raw task text, skill bodies, or home-directory paths to telemetry
+   events.
+4. Update `CHANGELOG.md` under `[Unreleased]` for user-visible changes.
 
 ## License
 
-By contributing, you agree your contributions are licensed under the
-**Apache License 2.0** (see `LICENSE` and `NOTICE`).
+By contributing, you agree that your contributions are licensed under the
+Apache License 2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
 
 ## Security
 
-See [SECURITY.md](SECURITY.md). Do not open public issues with live secrets.
+Please don't report vulnerabilities in public issues. See
+[SECURITY.md](SECURITY.md).

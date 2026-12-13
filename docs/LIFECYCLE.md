@@ -1,8 +1,8 @@
 # Go lifecycle (post-1.1 POC)
 
 Lifecycle sits between MCP tools and Core: triage prefs, skill aliases, local
-telemetry, `session_start`, and refine proposal listing. Forge/Lathe is out of
-tree. Skill **writes** are in [`FACTORY.md`](FACTORY.md) (consent-gated).
+telemetry, `session_start`, and refine proposal listing. Skill **writes**
+(factory) are not part of Core.
 
 ## On / off
 

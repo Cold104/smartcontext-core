@@ -3,7 +3,6 @@
 **Date:** 2026-10-03 (local)  
 **Host Terraform:** `v1.7.3` windows_amd64 (target behaviors: Terraform **1.5.x** era; noted where 1.7 messaging differs)  
 **Scope:** Write real `SKILL.md` files + fixtures; **do not** implement Go skill factory.  
-**Publication gate:** CLOSED — local POC only.
 
 ## Why these five errors
 
@@ -31,7 +30,7 @@ Chosen from practitioner troubleshooting sources (state/providers/deps/for_each/
 
 ### Fixtures
 
-Root: `F:/Projects/SmartContext/Repos/smartcontext/go/testdata/terraform-poc/`
+Root: `testdata/terraform-poc/` (in this repo)
 
 | Fixture | broken / fixed |
 |---------|----------------|
@@ -41,11 +40,9 @@ Root: `F:/Projects/SmartContext/Repos/smartcontext/go/testdata/terraform-poc/`
 | `04-state-lock/` | `hold_lock.ps1` concurrent apply; `fixed/` clean |
 | `05-backend-reconfigure/` | `setup_broken.ps1` then migrate; `fixed/` clean init |
 
-Scratch probes (not product): `F:/Projects/Scratch/terraform-skill-poc/`
-
 ### Skills (discoverable)
 
-Root: `F:/Projects/SmartContext/Repos/smartcontext/.cursor/skills/`
+Root: `<workspace>/.cursor/skills/`
 
 | Skill | Path |
 |-------|------|
@@ -131,9 +128,9 @@ This POC **wrote skills as files** (manual creation) so discover/pack can consum
 ## Quick re-run
 
 ```powershell
-Set-Location F:\Projects\SmartContext\Repos\smartcontext\go
+Set-Location path\to\smartcontext-core
 go run ./scripts/pack_terraform_skills.go
-go run ./scripts/discover_default_roots.go F:\Projects\SmartContext\Repos\smartcontext
+go run ./scripts/discover_default_roots.go path\to\your\project
 
 Set-Location .\testdata\terraform-poc\01-invalid-foreach\broken
 terraform init -input=false; terraform validate

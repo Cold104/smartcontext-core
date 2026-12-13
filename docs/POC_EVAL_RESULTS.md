@@ -3,18 +3,16 @@
 **Version:** `1.1.0`  
 **Captured:** 2026-10-03T05:37:32Z (UTC)  
 **Host note:** Windows local POC eval; in-process core + in-memory MCP  
-**Publication gate:** CLOSED — local POC QA only; no Python parity claim.
 
 ## Prior eval methodology (reused shape)
 
-Modeled on existing SmartContext evidence / harness patterns (not Lathe stack-eval LLM ingest):
+Modeled on existing SmartContext evidence / harness patterns:
 
-- **Token / role benchmarks** — gold skill lists per task prompt, recall@k / hit-rate (`Repos/smartcontext/src/smartcontext/core/token_benchmark.py`, `role_token_benchmark.py`).
+- **Token / role benchmarks** — gold skill lists per task prompt, recall@k / hit-rate (`token_benchmark.py`, `role_token_benchmark.py`).
 - **Case studies A/B** — cold empty catalog vs pre-seeded roots; pack + lifecycle refine/factory (`docs/CASE_STUDIES_SKILLS.md`, `tests/test_case_studies_skills.py`).
 - **Eval hygiene** — isolated `SMARTCONTEXT_SKILL_ROOTS` / home; do not mix warm-home numbers (`docs/EVAL_HYGIENE.md`).
 - **Latency budget docs** — local pack wall-clock, no pre-flight LLM (`docs/LATENCY.md`); Python Core micro-bench under `Docs/EVIDENCE/`.
 - **Diehard ladder** — held-out success rate under skill-gated solver (Temp stamp pointer in `docs/DIEHARD_EVAL.md`) — **not** re-run here.
-- **Alpha / Lathe stack-eval** — ingest latency + token reduction (`Docs/EVIDENCE/ALPHA_EVAL_v0.1.0-alpha.3.md`) — methodology reference only; out of scope for Go pack POC.
 
 ## Headline metrics
 
@@ -81,14 +79,13 @@ Modeled on existing SmartContext evidence / harness patterns (not Lathe stack-ev
 | Session start / Canvas / telemetry | Stubs only |
 | Token-reduction % vs naïve corpus | Naive tokens + budget_pct on pack result |
 | Diehard held-out ladder / SWE-bench | Not run |
-| Lathe stack-eval ingest | Out of scope |
-| Core micro-bench Budget.for_ci gates | Ported — go/docs/LATENCY.md |
+| Core micro-bench Budget.for_ci gates | Ported — docs/LATENCY.md |
 
 ## How to reproduce
 
 ```powershell
-Set-Location -Path 'F:\Projects\SmartContext\Repos\smartcontext\go'
-go test ./internal/core/ -run TestPocEval -count=1 -v
+Set-Location -Path 'path\to\smartcontext-core'
+go test ./core/ -run TestPocEval -count=1 -v
 go test ./...
 go run ./scripts/eval_poc.go
 # refreshes docs/POC_EVAL_RESULTS.md + docs/poc_eval_results.json
@@ -102,4 +99,4 @@ go run ./scripts/eval_poc.go
 
 ---
 
-_Raw JSON: [`poc_eval_results.json`](poc_eval_results.json) · harness: `scripts/eval_poc.go` · tests: `internal/core/poc_eval_test.go`_
+_Raw JSON: [`poc_eval_results.json`](poc_eval_results.json) · harness: `scripts/eval_poc.go` · tests: `core/poc_eval_test.go`_

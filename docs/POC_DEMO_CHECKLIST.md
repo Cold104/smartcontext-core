@@ -8,7 +8,7 @@ Cursor invokes Go MCP `pack_context` and gets a pack with **≥1 real skill** fr
 
 1. **Build** (Windows: GUI subsystem — no console flash under Cursor)
    ```powershell
-   Set-Location -Path 'F:\Projects\SmartContext\Repos\smartcontext\go'
+   Set-Location -Path 'path\to\smartcontext-core'
    go build -ldflags="-H windowsgui" -o smartcontext.exe ./cmd/smartcontext
    .\smartcontext.exe version
    # expect: smartcontext 1.1.2
@@ -24,9 +24,9 @@ Cursor invokes Go MCP `pack_context` and gets a pack with **≥1 real skill** fr
    ```
 
 3. **Cursor MCP wiring** (already written; reload if needed)
-   - Project: `F:\Projects\SmartContext\Repos\smartcontext\.cursor\mcp.json`
-   - User: `C:\Users\cmaso\.cursor\mcp.json`
-   - Both point at `F:\Projects\SmartContext\Repos\smartcontext\go\smartcontext.exe` with args `["mcp"]`
+   - Project: `<workspace>\.cursor\mcp.json`
+   - User: `%USERPROFILE%\.cursor\mcp.json`
+   - Both point at the absolute path of `smartcontext.exe` with args `["mcp"]`
    - In Cursor: reload MCP / reopen window so `smartcontext` server appears
    - Confirm tool `pack_context` is listed
 

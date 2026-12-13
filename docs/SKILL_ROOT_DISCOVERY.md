@@ -38,10 +38,10 @@ Set **`SMARTCONTEXT_WORKSPACE_ROOTS`** (preferred) or **`CURSOR_WORKSPACE`** to 
 {
   "mcpServers": {
     "smartcontext": {
-      "command": "F:\\Projects\\SmartContext\\Repos\\smartcontext\\go\\smartcontext.exe",
+      "command": "C:\\path\\to\\smartcontext.exe",
       "args": ["mcp"],
       "env": {
-        "SMARTCONTEXT_WORKSPACE_ROOTS": "F:\\Projects\\SmartContext\\Repos\\smartcontext"
+        "SMARTCONTEXT_WORKSPACE_ROOTS": "C:\\path\\to\\your\\project"
       }
     }
   }
@@ -52,7 +52,7 @@ Alternate (same effect via host-auto IDE seed):
 
 ```json
 "env": {
-  "CURSOR_WORKSPACE": "F:\\Projects\\SmartContext\\Repos\\smartcontext"
+  "CURSOR_WORKSPACE": "C:\\path\\to\\your\\project"
 }
 ```
 
@@ -94,7 +94,7 @@ Nested glob under a workspace seed is depth-capped (`maxNestedSkillDepth = 6`) a
 | Tool arg `roots: ["D:\\app", "D:\\app\\.cursor\\skills"]` | Per-call from agent/host that knows open workspaces |
 | Rely on walk-up | MCP started with cwd inside a git checkout (e.g. `…/go`) |
 
-Use absolute paths on every OS (`F:\\Projects\\…` on Windows, `/home/…` on Linux/macOS). Multiple roots: **semicolon-separated** in env on all platforms (avoids colon/drive-letter ambiguity). Path joining uses `filepath`; home via `os.UserHomeDir` — no hard-coded `C:\`.
+Use absolute paths on every OS (`C:\\path\\…` on Windows, `/home/…` on Linux/macOS). Multiple roots: **semicolon-separated** in env on all platforms (avoids colon/drive-letter ambiguity). Path joining uses `filepath`; home via `os.UserHomeDir` — no hard-coded `C:\`.
 
 ## Baseline skill + rule corpus (default ship)
 
@@ -106,7 +106,7 @@ Product baseline content lives in the repo so a normal workspace pin already fin
 | Rules | `.cursor/rules/<name>/RULE.md` |
 | Index | `.cursor/BASELINE.md` |
 
-**Default:** set `SMARTCONTEXT_WORKSPACE_ROOTS` (or host-auto) to the `Repos/smartcontext` checkout — discovery expands `.cursor/skills` under that workspace. No `SMARTCONTEXT_SKILL_ROOTS` required for day-to-day use.
+**Default:** set `SMARTCONTEXT_WORKSPACE_ROOTS` (or host-auto) to your project checkout — discovery expands `.cursor/skills` under that workspace. No `SMARTCONTEXT_SKILL_ROOTS` required for day-to-day use.
 
 **Pin / isolate:** `SMARTCONTEXT_SKILL_ROOTS=<repo>/.cursor/skills` (full override). Use a temp empty root plus temp `SMARTCONTEXT_HOME` for cold eval (skill `eval-hygiene`).
 
@@ -115,13 +115,13 @@ Product baseline content lives in the repo so a normal workspace pin already fin
 Cursor (and other GUI hosts) spawn the MCP command with redirected stdio. A **CONSOLE**-subsystem `.exe` can still allocate/flash a terminal window.
 
 ```powershell
-Set-Location -Path 'F:\Projects\SmartContext\Repos\smartcontext\go'
+Set-Location -Path 'path\to\smartcontext-core'
 go build -ldflags="-H windowsgui" -o smartcontext.exe ./cmd/smartcontext
 ```
 
 - Prefer fixing the PE subsystem on the binary itself — do **not** wrap with `.bat`/`.cmd`/`cmd /c`/`powershell` (those create consoles). Point `mcp.json` `command` at `smartcontext.exe` directly.
 - `-H windowsgui` does **not** break MCP stdio: stdin/stdout remain usable when the parent attaches pipes.
-- At `mcp` entry the binary also calls `FreeConsole` (`internal/winproc`) in case a host attached a console.
+- At `mcp` entry the binary also calls `FreeConsole` (`winproc`) in case a host attached a console.
 - Local smoke spawners set `CREATE_NO_WINDOW` + `HideWindow` on the child (`.\scripts\run_mcp_smoke.ps1`).
 - After rebuild, **reload MCP** so Cursor replaces any in-memory pre-GUI process.
 - `discover_skills` reports `workspace_env` when `SMARTCONTEXT_WORKSPACE_ROOTS` from `mcp.json` is applied.

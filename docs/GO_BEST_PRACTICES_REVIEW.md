@@ -2,8 +2,6 @@
 
 Review of the SmartContext Go tree (`go/`) against idiomatic Go and project hygiene while landing post-1.1 PRs in precedence order (docs → CI/roots → pack core → lifecycle/factory → orchestration stubs).
 
-Publication gate remains **CLOSED**; this note does not expand claim language.
-
 ## Findings (fixed)
 
 | Area | Finding | Fix |
@@ -24,7 +22,7 @@ Publication gate remains **CLOSED**; this note does not expand claim language.
 | MCP handler timeouts | Prefer cancelable Core first; avoid orphan work after timeout |
 | `staticcheck` in CI | `honnef.co/go-tools` module path not resolvable from this host at review time; re-add when toolchain pin is clear |
 | Exported `NaiveBudgetPresets` map | Useful for tests/docs; could freeze behind a getter later |
-| Orchestration stubs | Opt-in env flags already default OFF; no deeper refactor until Lathe boundary ownership is decided |
+| Orchestration stubs | Opt-in env flags already default OFF; no deeper refactor until the Pro boundary is finalized |
 | Full LF rewrite of untouched history | New checkouts honor `.gitattributes`; historical blobs may still be CRLF until touched |
 | Shared `Enabled()` helpers | `orchestration.Enabled` and factory/lifecycle truthy parsers are near-duplicates; extract later if a third copy appears |
 
@@ -41,4 +39,4 @@ Publication gate remains **CLOSED**; this note does not expand claim language.
 - Default pack path unchanged unless opt-in env flags / factory consent are enabled
 - Factory consent defaults **OFF** (`SMARTCONTEXT_FACTORY_CONSENT`)
 - Binaries not committed (`dist/`, `*.exe` gitignored); CI uploads artifacts only
-- `internal/` layout; `cmd/smartcontext` is the singular binary entry
+- Flat package layout (`core`, `lifecycle`, `mcp`, `winproc`); `cmd/smartcontext` is the singular binary entry

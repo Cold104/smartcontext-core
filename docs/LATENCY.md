@@ -1,11 +1,9 @@
 # Latency & performance budget (Go MCP)
 
-**Publication gate: CLOSED.** Product vs CI ceilings for native Go pack /
+Product vs CI ceilings for native Go pack /
 catalog benches — not a multi-host SLA.
 
-Related: Python Core [`docs/LATENCY.md`](../../docs/LATENCY.md) ·
-`src/smartcontext/core/benchmark.py` (`Budget.for_ci`) ·
-[`IPC_OVERHEAD.md`](IPC_OVERHEAD.md) (stdio Δ via `scripts/bench_ipc.go`).
+Related: [`IPC_OVERHEAD.md`](IPC_OVERHEAD.md) (stdio Δ via `scripts/bench_ipc.go`).
 
 ---
 
@@ -28,17 +26,17 @@ pack + BuildCatalog only.
 
 ## How to re-measure
 
-From `Repos/smartcontext/go`:
+From the repository root:
 
 ```powershell
 # Short benches (CI shape)
-go test ./internal/core/ -bench='BenchmarkPackContext|BenchmarkBuildCatalog' -benchtime=50ms -benchmem -count=1 -run '^$'
+go test ./core/ -bench='BenchmarkPackContext|BenchmarkBuildCatalog' -benchtime=50ms -benchmem -count=1 -run '^$'
 
 # Optional discover microbench
-go test ./internal/core/ -bench=BenchmarkDiscoverSkills -benchtime=50ms -benchmem -count=1 -run '^$'
+go test ./core/ -bench=BenchmarkDiscoverSkills -benchtime=50ms -benchmem -count=1 -run '^$'
 
 # p50 gate (product locally; set SMARTCONTEXT_BENCH_CI=1 for CI ceilings)
-go test ./internal/core/ -run '^TestLatencyBudgets$' -count=1 -v
+go test ./core/ -run '^TestLatencyBudgets$' -count=1 -v
 ```
 
 Stdio vs in-process overhead remains `go run ./scripts/bench_ipc.go` (see
@@ -56,7 +54,7 @@ on every pack (`core.PackContext` → `LoadOffloadPointers` →
 Re-measure (hermetic 20-skill fixture, Windows local):
 
 ```powershell
-go test ./internal/lifecycle/ -run '^TestPackLatencyAttribution$' -count=1 -v
+go test ./lifecycle/ -run '^TestPackLatencyAttribution$' -count=1 -v
 ```
 
 | Cost (p50, process-local) | Pre-mitigation | Post-mitigation (1.2.1 prep) |

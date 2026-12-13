@@ -1,6 +1,5 @@
 # Cache-stable pack layout (KV / prefix cache)
 
-**Publication gate:** OPEN for Core only — engineering + product guidance.
 
 ## Value (KV-cache first) — Prompt-Cache Aligned
 

@@ -1,4 +1,4 @@
-// Command smartcontext is the singular SmartContext v1.1 binary (MCP + lifecycle + core).
+// Command smartcontext is the SmartContext Core binary (stdio MCP server).
 package main
 
 import (
@@ -38,14 +38,13 @@ func main() {
 }
 
 func printUsage(w *os.File) {
-	fmt.Fprintf(w, `smartcontext %s — singular Go binary (MCP primary)
+	fmt.Fprintf(w, `smartcontext %s - SmartContext Core MCP server
 
 Usage:
   smartcontext mcp       Run stdio MCP server (primary entry)
   smartcontext version   Print version
   smartcontext help      Show this help
 
-Python CLI-first pack remains available in the legacy package (0.2.x);
-this binary is the v1.1 development train.
+See https://github.com/Cold104/smartcontext-core for setup.
 `, version.Version)
 }

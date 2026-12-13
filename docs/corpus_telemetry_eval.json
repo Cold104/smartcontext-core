@@ -419,14 +419,14 @@
   },
   "telemetry": {
     "lifecycle_enabled": true,
-    "isolated_home": "C:\\Users\\cmaso\\AppData\\Local\\Temp\\sc-corpus-telemetry-1246787244\\sc-home",
-    "events_path": "C:\\Users\\cmaso\\AppData\\Local\\Temp\\sc-corpus-telemetry-1246787244\\sc-home\\telemetry\\events.jsonl",
+    "isolated_home": "%TEMP%\\sc-corpus-telemetry-1246787244\\sc-home",
+    "events_path": "%TEMP%\\sc-corpus-telemetry-1246787244\\sc-home\\telemetry\\events.jsonl",
     "pack_events_written": 117,
     "jsonl_bytes": 53611,
     "jsonl_lines": 117,
     "raw_task_leaked": false,
     "memory_event_count": 3,
-    "run_telemetry_log": "F:\\Projects\\SmartContext\\Repos\\smartcontext\\go\\docs\\corpus_telemetry_run.jsonl",
+    "run_telemetry_log": "docs\\corpus_telemetry_run.jsonl",
     "run_telemetry_log_lines": 13,
     "note": "Local JSONL under SMARTCONTEXT_HOME/telemetry; no upload. Pack suites also emit via lifecycle.PackContext."
   },
@@ -442,7 +442,7 @@
     "Python case studies refine_scan + factory apply + Canvas CTA — Go case study is cold empty vs seeded pack only",
     "Python include_security_report=False for token gate — Go pack markdown always includes scrub report lines (methodology delta)",
     "Python .cursor/rules/*.mdc in token fixture — Go discover is SKILL.md-only in this harness",
-    "Diehard held-out ladder / Lathe stack-eval ingest — out of scope",
+    "Diehard held-out ladder — out of scope",
     "Core micro-bench Budget.for_ci latency gates — ported (go/docs/LATENCY.md; TestLatencyBudgets + CI benches)",
     "Remote / upload telemetry lifecycle — intentionally not required; local JSONL only"
   ]

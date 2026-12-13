@@ -1,160 +1,188 @@
-# SmartContext Core (Go MCP)
+# SmartContext Core
 
-**Prompt-Cache Aligned** skill/rule packer for agent hosts — discover skills under
-workspace roots, pack structured markdown under a token budget, expose MCP over
-**stdio**. Apache-2.0.
+[![ci](https://github.com/Cold104/smartcontext-core/actions/workflows/ci.yml/badge.svg)](https://github.com/Cold104/smartcontext-core/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-| | |
-|---|---|
-| **Line** | **smartcontext-core** (OSS) |
-| **Module** | `github.com/Cold104/smartcontext-core` |
-| **Version** | `1.3.0` |
-| **License** | [Apache-2.0](LICENSE) · [NOTICE](NOTICE) |
-| **Location** | Staged extract at `F:/Projects/smartcontext-core` (from monorepo `Repos/smartcontext/go`) |
-| **Pro** | Private `github.com/Cold104/smartcontext-pro` imports this module |
+A local MCP server that gives coding agents **only the skills and rules they
+need for the current task**, under a token budget, laid out so provider prompt
+caches keep hitting.
 
-SmartContext packs **skills and rules** — it is **not** a monorepo/source-tree
-compressor or a replacement for IDE codebase indexing.
+It works with any MCP host that can launch a stdio server: Cursor, Claude Code,
+Codex, and others. It runs as a single Go binary: no ports, no background daemon, and no network
+access unless you opt in to remote telemetry.
 
-**Depth-0 (Core):** skill-root discovery + markdown packing.  
-**Not Core:** Stage-2 Depth-1 document graphs, multimodal contracts, harvest,
-self-learn, factory writes, orch/Pro loop, Lathe runtime — those belong to
-private **smartcontext-pro**, which imports this module. See docs-house
-[`OVERVIEW/OSS_PRO_BOUNDARY.md`](../../../Docs/OVERVIEW/OSS_PRO_BOUNDARY.md)
-(local: `F:/Projects/SmartContext/Docs/OVERVIEW/OSS_PRO_BOUNDARY.md`).
+## What it does
 
-Publication gate is **OPEN for Core only**. Agents never Patent Center submit.
+- **Finds your skills and rules.** Scans workspace roots (`.cursor/skills`,
+  `.claude/skills`, and similar) for `SKILL.md` / `RULE.md` files.
+- **Picks the relevant ones.** Ranks them against the task (IDF ranking, OS
+  awareness, stopword and noise filtering) and keeps the top results.
+- **Packs them under a budget.** Budget tiers trim the pack to a token limit
+  instead of failing.
+- **Keeps the prompt cache warm.** `pack_context` returns two blocks:
 
-Dual-track versions: `F:/Projects/SmartContext/Docs/OVERVIEW/VERSION_POLICY.md`.
+  | Field | Contents | Host should |
+  |-------|----------|-------------|
+  | `markdown_stable` | Skill and rule bodies | Inject once; re-inject only when `selected_names` changes |
+  | `markdown_dynamic` | Task and session details | Replace every turn |
 
-## Value: Prompt-Cache Aligned
+  When the selected set is unchanged, Core reuses the previous stable bytes
+  exactly, so the provider's prefix cache is not broken. See
+  [docs/PREFIX_CACHE_PACK.md](docs/PREFIX_CACHE_PACK.md).
+- **Keeps the selection steady mid-task.** Sticky selection stops skills from
+  flapping in and out as the task wording drifts.
+- **Moves large tool output out of context.** `offload_tool_result` writes big
+  tool results to disk and returns a path plus a short preview (observation
+  masking). See [docs/TOOL_RESULT_OFFLOAD.md](docs/TOOL_RESULT_OFFLOAD.md).
+- **Scrubs secrets.** High-confidence secret patterns are redacted at pack time,
+  and prompt-injection markers are flagged.
 
-`pack_context` returns:
+SmartContext packs **skills and rules**. It is not a source-code compressor or
+a replacement for your editor's codebase index.
 
-| Field | Role |
-|-------|------|
-| `markdown_stable` | **Procedural** skill bodies — pin across turns for provider KV/prefix-cache hits |
-| `markdown_dynamic` | **Episodic** task/meta — expected to change every turn |
+## Install
 
-**G-1 (v1.3.0):** when the `selected_names` set is unchanged across packs, Core
-reuses prior `markdown_stable` bytes (skip rebuild) and only refreshes
-`markdown_dynamic`. Key: sorted `selected_names` + pack `version`
-(`StableMemoKey`).
+**Prebuilt binaries:** download the archive for your OS from
+[Releases](https://github.com/Cold104/smartcontext-core/releases) and put
+`smartcontext` (or `smartcontext.exe`) somewhere on disk.
 
-Hosts should inject the stable block once (or when `selected_names` changes) and
-mutate only the dynamic tail. Details: [`docs/PREFIX_CACHE_PACK.md`](docs/PREFIX_CACHE_PACK.md).
+**With Go (1.27+):**
 
-## Requirements
-
-- Go 1.22+ (developed with Go 1.27 on Windows)
-
-## Build / run
-
-```powershell
-Set-Location -Path 'F:\Projects\smartcontext-core'
-# Windows: GUI subsystem so Cursor/GUI hosts do not flash a console window.
-# Stdio MCP still works — parent-attached pipes are unchanged; only AllocConsole is skipped.
-go build -ldflags="-H windowsgui" -o smartcontext.exe ./cmd/smartcontext
-.\smartcontext.exe version   # smartcontext 1.3.0
-.\smartcontext.exe mcp       # stdio MCP server
+```bash
+go install github.com/Cold104/smartcontext-core/cmd/smartcontext@latest
 ```
 
-On non-Windows hosts, omit `-ldflags="-H windowsgui"` (that flag is Windows PE–only).
+On Windows, build with the GUI subsystem so GUI hosts don't flash a console
+window (stdio MCP still works):
 
-## MCP tools (Core)
+```powershell
+go install -ldflags="-H windowsgui" github.com/Cold104/smartcontext-core/cmd/smartcontext@latest
+```
 
-- `pack_context` — skill-root discovery, OS-aware IDF rank, budget tiers, scrub; returns Prompt-Cache Aligned `markdown_stable` + `markdown_dynamic`; session sticky names for mid-task re-packs; `format=json` optional. See `docs/PREFIX_CACHE_PACK.md`, `docs/BUDGET_TIERS.md`.
-- `discover_skills` — read-only: short `host` (os/arch/cpu) + resolved roots + skill names; includes `cwd_is_home` / `workspace_seed_source` / `warning` when the daemon cwd is home.
-- `host_info` — read-only: full host snapshot plus the same root-resolution diagnostics.
-- `session_start` — catalog delta vs watermark + pending refine proposals.
-- `skills_refine_list` — list refine queue proposals (pending/all).
-- `offload_tool_result` — observation masking (default-on; disable with `SMARTCONTEXT_OFFLOAD=0|false|off|no|disabled`): store large tool blobs → disk; return path + preview; session pointers inject into next `markdown_dynamic`. See `docs/TOOL_RESULT_OFFLOAD.md`.
+**From source:**
 
-**Pro-bound (not in this tree):** `factory_*`, `pack_at_boundary`, `pro_loop`
-live in private **smartcontext-pro**, which imports this module. See
-[EXTRACT.md](EXTRACT.md).
+```bash
+git clone https://github.com/Cold104/smartcontext-core.git
+cd smartcontext-core
+go build -o smartcontext ./cmd/smartcontext          # Linux / macOS
+go build -ldflags="-H windowsgui" -o smartcontext.exe ./cmd/smartcontext   # Windows
+./smartcontext version
+```
 
-Docs:
+## Connect it to your agent
 
-- Skill-root discovery: [`docs/SKILL_ROOT_DISCOVERY.md`](docs/SKILL_ROOT_DISCOVERY.md)
-- Skill/rule frontmatter: [`docs/SKILL_RULE_FORMAT.md`](docs/SKILL_RULE_FORMAT.md)
-- Baseline index scaffolding: [`baseline/`](baseline/)
-- Host OS/resources: [`docs/HOST_INFO.md`](docs/HOST_INFO.md)
-- Lifecycle: [`docs/LIFECYCLE.md`](docs/LIFECYCLE.md)
-- Local telemetry: [`docs/TELEMETRY_CONTRACT.md`](docs/TELEMETRY_CONTRACT.md) (remote upload opt-in is Next; default OFF)
-- IPC overhead: [`docs/IPC_OVERHEAD.md`](docs/IPC_OVERHEAD.md)
-- Latency: [`docs/LATENCY.md`](docs/LATENCY.md)
+Always use the absolute path to the binary and the single argument `mcp`. Set
+`SMARTCONTEXT_WORKSPACE_ROOTS` to your project folder. Many hosts start MCP
+servers from your home directory, and without this Core only sees home-level
+skill folders.
 
-## Cursor MCP wiring (stdio)
-
-Default transport is **stdio** — no ports or daemons. Absolute path to the built
-binary (no `.bat` wrapper). Reload MCP / restart Cursor after changing the binary
-or `mcp.json`.
-
-**No console flash (Windows):**
-
-1. **Binary:** PE subsystem **WINDOWS_GUI** (`-H windowsgui`) + `FreeConsole` at `mcp` entry — Cursor must launch the `.exe` directly.
-2. **Smoke / local spawners:** `CREATE_NO_WINDOW` + `HideWindow` on the child (`internal/winproc.HideConsole`).
-
-**Project** — `F:\Projects\SmartContext\Repos\smartcontext\.cursor\mcp.json`:
+**Cursor:** `~/.cursor/mcp.json` (global) or `<project>/.cursor/mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "smartcontext": {
-      "command": "F:\\Projects\\SmartContext\\Repos\\smartcontext\\go\\smartcontext.exe",
+      "command": "/absolute/path/to/smartcontext",
       "args": ["mcp"],
-      "env": {
-        "SMARTCONTEXT_WORKSPACE_ROOTS": "F:\\Projects\\SmartContext\\Repos\\smartcontext"
-      }
+      "env": { "SMARTCONTEXT_WORKSPACE_ROOTS": "/absolute/path/to/your/project" }
     }
   }
 }
 ```
 
-**User** (same snippet) — `C:\Users\cmaso\.cursor\mcp.json`
+**Claude Code:**
 
-**Required when daemon cwd is `%USERPROFILE%` / `$HOME`:** always set
-`SMARTCONTEXT_WORKSPACE_ROOTS` (preferred) or `CURSOR_WORKSPACE` in `mcp.json`
-`env` to your project folder — otherwise `discover_skills` / `host_info` report
-`cwd_is_home=true` and a warning. See `docs/SKILL_ROOT_DISCOVERY.md`.
+```bash
+claude mcp add smartcontext --env SMARTCONTEXT_WORKSPACE_ROOTS=/absolute/path/to/your/project -- /absolute/path/to/smartcontext mcp
+```
 
-Other apps: set `SMARTCONTEXT_WORKSPACE_ROOTS` (or `SMARTCONTEXT_SKILL_ROOTS`),
-pass `roots` on `pack_context` / `discover_skills`, or rely on **host-auto**
-(`CURSOR_WORKSPACE` / `WORKSPACE_FOLDER` / `PWD` + walk-up).
+**Codex CLI:** `~/.codex/config.toml`:
 
-Multi-arch GitHub Releases + install scripts are **Next** (see docs-house roadmap).
+```toml
+[mcp_servers.smartcontext]
+command = "/absolute/path/to/smartcontext"
+args = ["mcp"]
+env = { SMARTCONTEXT_WORKSPACE_ROOTS = "/absolute/path/to/your/project" }
+```
 
-## Test
+**Other MCP hosts:** launch `smartcontext mcp` as a stdio server. Don't wrap
+it in `.bat`, `.cmd`, or `powershell -c` on Windows; point the host at the
+binary directly.
 
-**Preferred on Windows (no child console flash):**
+More detail: [docs/CURSOR_MCP_QUICKSTART.md](docs/CURSOR_MCP_QUICKSTART.md) and
+[docs/SKILL_ROOT_DISCOVERY.md](docs/SKILL_ROOT_DISCOVERY.md).
 
-```powershell
+## MCP tools
+
+| Tool | Purpose |
+|------|---------|
+| `pack_context` | Discover, rank, budget, scrub, and pack skills/rules for a task. Returns `markdown_stable` + `markdown_dynamic` (or JSON with `format=json`). |
+| `discover_skills` | Read-only: resolved roots, host summary, and skill names. Warns when the server's working directory is your home folder. |
+| `host_info` | Read-only: full host snapshot plus root-resolution diagnostics. |
+| `session_start` | Catalog changes since the last session, plus pending refine proposals. |
+| `skills_refine_list` | List refine-queue proposals. |
+| `offload_tool_result` | Store a large tool result on disk; return its path and a preview. |
+
+## Configuration
+
+| Variable | Effect |
+|----------|--------|
+| `SMARTCONTEXT_WORKSPACE_ROOTS` | Project folder(s) to scan; semicolon-separated. Recommended. |
+| `SMARTCONTEXT_SKILL_ROOTS` | Exact skill trees to scan (overrides discovery). |
+| `SMARTCONTEXT_HOME` | State folder (default `~/.smartcontext`): sticky state, telemetry, offloaded results. |
+| `SMARTCONTEXT_OFFLOAD` | Set to `0`/`off` to disable tool-result offload (on by default). |
+| `SMARTCONTEXT_STICKY_TTL` | How long sticky selections survive task rewording (default `30m`; `0` = same task only). |
+
+Telemetry is local by default: aggregate JSONL under `SMARTCONTEXT_HOME`, with no
+task text, skill bodies, or home paths. Remote upload of aggregates is off unless you set
+`SMARTCONTEXT_TELEMETRY_UPLOAD=1` (endpoint: `SMARTCONTEXT_TELEMETRY_ENDPOINT`). See
+[docs/TELEMETRY_CONTRACT.md](docs/TELEMETRY_CONTRACT.md).
+
+## Documentation
+
+- [Prompt-cache aligned packs](docs/PREFIX_CACHE_PACK.md)
+- [Budget tiers](docs/BUDGET_TIERS.md)
+- [Skill root discovery](docs/SKILL_ROOT_DISCOVERY.md)
+- [Skill and rule format](docs/SKILL_RULE_FORMAT.md)
+- [Tool-result offload](docs/TOOL_RESULT_OFFLOAD.md)
+- [Lifecycle](docs/LIFECYCLE.md) · [Host info](docs/HOST_INFO.md)
+- [Latency budgets](docs/LATENCY.md) · [IPC overhead](docs/IPC_OVERHEAD.md)
+- [Telemetry contract](docs/TELEMETRY_CONTRACT.md)
+
+## Development
+
+```bash
 go test ./...
-.\scripts\run_mcp_smoke.ps1
-# optional: assert child has no console HWND
-go run ./scripts/spawn_noflash_probe.go   # expect NOFLASH_OK
+go vet ./...
 ```
 
-## Layout
+On Windows, `scripts/run_mcp_smoke.ps1` runs an end-to-end MCP smoke test, and
+`go run ./scripts/spawn_noflash_probe.go` checks that no console window appears.
 
 ```
-cmd/smartcontext/     # main: mcp | version | help
-internal/mcp/         # stdio MCP server (official go-sdk)
-internal/lifecycle/   # triage, aliases, telemetry, session, refine list
-internal/core/        # roots, discover, catalog, IDF rank, budget, scrub
-internal/core/ast/    # Filter interface + stub
-internal/winproc/     # Windows HideConsole / FreeConsole / console probe
-version/              # 1.3.0
-baseline/             # INDEX.json + skill/rule scaffolding (ADD only)
-docs/                 # PREFIX_CACHE_PACK, SKILL_ROOT_DISCOVERY, TELEMETRY_CONTRACT, …
+cmd/smartcontext/   main: mcp | version | help
+mcp/                stdio MCP server (official go-sdk)
+lifecycle/          triage, aliases, telemetry, session, refine list, offload
+core/               roots, discovery, catalog, IDF rank, budget, scrub
+core/ast/           Filter interface (stub)
+winproc/            Windows console handling
+eval/, scripts/     evaluation harnesses and smoke tools
+baseline/           starter skill/rule scaffolding
+docs/               design and usage docs
 ```
 
-Pro-bound packages still present until extract: `internal/factory/`,
-`internal/orchestration/` — not Core OSS claims.
+## SmartContext Pro
 
-## Contributing / security
+A commercial edition, SmartContext Pro, builds on this module and adds features
+that are not part of Core. Core is complete on its own and stays Apache-2.0.
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md)
-- [SECURITY.md](../SECURITY.md)
-- Docs-house roadmap: `Docs/PLANS/ROADMAP_CURRENT.md`
+## Contributing and security
+
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SECURITY.md](SECURITY.md): report vulnerabilities privately, not in public
+  issues.
+- [CHANGELOG.md](CHANGELOG.md)
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

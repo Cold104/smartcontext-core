@@ -124,8 +124,8 @@ Select-String -Path "$env:USERPROFILE\.smartcontext\telemetry\events.jsonl" -Pat
 
 | Piece | Path |
 |-------|------|
-| Writer | `internal/lifecycle/telemetry.go` (`PackEvent`, `RecordPackEvent`) |
-| Emit site | `internal/lifecycle/lifecycle.go` (`PackContext`) |
-| Layout | `internal/lifecycle/paths.go` → `telemetry/events.jsonl` |
+| Writer | `lifecycle/telemetry.go` (`PackEvent`, `RecordPackEvent`) |
+| Emit site | `lifecycle/lifecycle.go` (`PackContext`) |
+| Layout | `lifecycle/paths.go` → `telemetry/events.jsonl` |
 
 See also [`LIFECYCLE.md`](LIFECYCLE.md).

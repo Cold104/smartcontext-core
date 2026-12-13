@@ -1,6 +1,5 @@
 # MCP stdio / serialization overhead
 
-**Publication gate:** CLOSED — local measurement guidance.
 
 ## Question
 
