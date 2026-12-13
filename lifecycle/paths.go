@@ -39,8 +39,22 @@ func EnsureLayout(home string) string {
 	return root
 }
 
+// EnvTelemetryDir overrides the folder that holds events.jsonl.
+// Default: <SMARTCONTEXT_HOME>/telemetry.
+const EnvTelemetryDir = "SMARTCONTEXT_TELEMETRY_DIR"
+
+// TelemetryDir resolves the local telemetry folder: SMARTCONTEXT_TELEMETRY_DIR
+// when set, otherwise <home>/telemetry. Core never sends telemetry anywhere.
+func TelemetryDir(home string) string {
+	if dir := os.Getenv(EnvTelemetryDir); dir != "" {
+		_ = os.MkdirAll(dir, 0o755)
+		return dir
+	}
+	return filepath.Join(EnsureLayout(home), "telemetry")
+}
+
 func eventsPath(home string) string {
-	return filepath.Join(EnsureLayout(home), "telemetry", "events.jsonl")
+	return filepath.Join(TelemetryDir(home), "events.jsonl")
 }
 
 func triagePrefsPath(home string) string {

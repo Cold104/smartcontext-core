@@ -40,9 +40,11 @@ complete Zero Trust architecture.
   in the pack's report but not removed.
 - **Provenance:** included bodies record path, hash, and length where applicable.
 - **Telemetry:** local JSONL aggregates only, with no task text, skill bodies,
-  or home paths. Remote upload is opt-in (`SMARTCONTEXT_TELEMETRY_UPLOAD`) and
-  off by default.
-- **No network by default:** the MCP server uses stdio only and opens no ports.
+  or home paths, written to `SMARTCONTEXT_TELEMETRY_DIR` or
+  `~/.smartcontext/telemetry/`. Core has no upload code.
+- **No network:** the MCP server uses stdio only, opens no ports, and makes no
+  outbound connections. A test fails the build if any Core package imports
+  `net` or `net/*`.
 
 ## Trust boundaries
 

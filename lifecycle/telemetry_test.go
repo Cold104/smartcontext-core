@@ -165,3 +165,26 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func TestTelemetryDirOverride(t *testing.T) {
+	home := t.TempDir()
+	custom := filepath.Join(t.TempDir(), "my-telemetry")
+	t.Setenv("SMARTCONTEXT_HOME", home)
+	t.Setenv(lifecycle.EnvTelemetryDir, custom)
+
+	if got := lifecycle.TelemetryDir(home); got != custom {
+		t.Fatalf("TelemetryDir=%q want %q", got, custom)
+	}
+	lifecycle.RecordEvent("session_start", map[string]any{"skill_count": 1}, "test", home)
+
+	data, err := os.ReadFile(filepath.Join(custom, "events.jsonl"))
+	if err != nil {
+		t.Fatalf("events.jsonl not written to override dir: %v", err)
+	}
+	if !strings.Contains(string(data), `"type":"session_start"`) {
+		t.Fatalf("override events file missing session_start: %s", data)
+	}
+	if _, err := os.Stat(filepath.Join(home, "telemetry", "events.jsonl")); err == nil {
+		t.Fatal("events.jsonl also written under SMARTCONTEXT_HOME; want override dir only")
+	}
+}

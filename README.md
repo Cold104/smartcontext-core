@@ -9,7 +9,7 @@ caches keep hitting.
 
 It works with any MCP host that can launch a stdio server: Cursor, Claude Code,
 Codex, and others. It runs as a single Go binary: no ports, no background daemon, and no network
-access unless you opt in to remote telemetry.
+access. Core never sends data anywhere.
 
 ## What it does
 
@@ -132,10 +132,14 @@ More detail: [docs/CURSOR_MCP_QUICKSTART.md](docs/CURSOR_MCP_QUICKSTART.md) and
 | `SMARTCONTEXT_HOME` | State folder (default `~/.smartcontext`): sticky state, telemetry, offloaded results. |
 | `SMARTCONTEXT_OFFLOAD` | Set to `0`/`off` to disable tool-result offload (on by default). |
 | `SMARTCONTEXT_STICKY_TTL` | How long sticky selections survive task rewording (default `30m`; `0` = same task only). |
+| `SMARTCONTEXT_TELEMETRY_DIR` | Folder for local telemetry (`events.jsonl`). Default `<SMARTCONTEXT_HOME>/telemetry`. |
+| `SMARTCONTEXT_LIFECYCLE` | Set to `0`/`off` to disable lifecycle features, including telemetry. |
 
-Telemetry is local by default: aggregate JSONL under `SMARTCONTEXT_HOME`, with no
-task text, skill bodies, or home paths. Remote upload of aggregates is off unless you set
-`SMARTCONTEXT_TELEMETRY_UPLOAD=1` (endpoint: `SMARTCONTEXT_TELEMETRY_ENDPOINT`). See
+Telemetry stays on your machine: aggregate JSONL (`events.jsonl`) in
+`~/.smartcontext/telemetry/`, or in the folder you set with
+`SMARTCONTEXT_TELEMETRY_DIR`. It contains no task text, skill bodies, or home
+paths, and Core never uploads it. Point your own tools at that file if you want
+dashboards. See
 [docs/TELEMETRY_CONTRACT.md](docs/TELEMETRY_CONTRACT.md).
 
 ## Documentation

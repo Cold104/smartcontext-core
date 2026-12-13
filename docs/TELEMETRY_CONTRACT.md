@@ -8,10 +8,12 @@ There is **no upload**, no remote collector, and **no raw task text** in the log
 | Item | Location |
 |------|----------|
 | State root | `SMARTCONTEXT_HOME` or `~/.smartcontext` |
-| Directory | `<home>/telemetry/` |
-| Append log | `<home>/telemetry/events.jsonl` |
+| Directory | `SMARTCONTEXT_TELEMETRY_DIR` if set, otherwise `<home>/telemetry/` |
+| Append log | `<telemetry dir>/events.jsonl` |
 
-Lifecycle creates the directory via `EnsureLayout`. Opt out of all lifecycle
+Lifecycle creates the directory via `EnsureLayout`. Set `SMARTCONTEXT_TELEMETRY_DIR` to keep
+the log in a folder of your choice (for example one your own dashboards read).
+Core contains no upload code; anything beyond the local file is up to you. Opt out of all lifecycle
 telemetry with `SMARTCONTEXT_LIFECYCLE=0` (also `false` / `off` / `no`).
 
 ## Pack event fields (`type=pack`)
@@ -126,6 +128,6 @@ Select-String -Path "$env:USERPROFILE\.smartcontext\telemetry\events.jsonl" -Pat
 |-------|------|
 | Writer | `lifecycle/telemetry.go` (`PackEvent`, `RecordPackEvent`) |
 | Emit site | `lifecycle/lifecycle.go` (`PackContext`) |
-| Layout | `lifecycle/paths.go` → `telemetry/events.jsonl` |
+| Layout | `lifecycle/paths.go` (`TelemetryDir`) → `events.jsonl` |
 
 See also [`LIFECYCLE.md`](LIFECYCLE.md).

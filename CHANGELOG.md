@@ -11,6 +11,18 @@ Bug fixes + minimal Pro hooks (no new Core features).
 - Removed machine-specific paths and internal planning notes from docs; fixed
   links that pointed outside this repository.
 - SECURITY.md now uses GitHub private vulnerability reporting.
+
+### Removed
+
+- Remote telemetry upload code (`SMARTCONTEXT_TELEMETRY_UPLOAD`,
+  `SMARTCONTEXT_TELEMETRY_ENDPOINT`, install ID, pending buffer). It was never
+  wired into the pack path. Core now has no network code, and a test enforces
+  that no Core package imports `net`.
+
+### Added
+
+- `SMARTCONTEXT_TELEMETRY_DIR`: choose the folder for local telemetry
+  (`events.jsonl`). Default remains `<SMARTCONTEXT_HOME>/telemetry`.
 - Added a tag-triggered release workflow (Linux, macOS, Windows binaries with
   checksums), Dependabot, and issue templates.
 
