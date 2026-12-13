@@ -1,6 +1,5 @@
 # Tool-result offload — observation masking
 
-**Publication gate:** CLOSED.
 
 ## Value (observation masking)
 

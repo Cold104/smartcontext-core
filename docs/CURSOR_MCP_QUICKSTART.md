@@ -5,34 +5,21 @@ directly — **no ports, no HTTP daemon, no wrapper scripts**.
 
 ## 1. Install the binary
 
-**From GitHub Releases** (preferred):
+**From GitHub Releases:** download the archive for your platform from
+https://github.com/Cold104/smartcontext-core/releases and extract
+`smartcontext` (or `smartcontext.exe`).
+
+**With Go (1.27+):**
 
 ```bash
-# Linux / macOS — default repo Cold104/smartcontext (override with REPO=… or SMARTCONTEXT_REPO)
-curl -fsSL https://raw.githubusercontent.com/Cold104/smartcontext/main/install.sh | bash
-
-# Pin version / alternate Core extract repo
-REPO=Cold104/smartcontext-core VERSION=v1.2.1 bash install.sh
+go install github.com/Cold104/smartcontext-core/cmd/smartcontext@latest
+# Windows: avoid a console flash under GUI hosts
+go install -ldflags="-H windowsgui" github.com/Cold104/smartcontext-core/cmd/smartcontext@latest
 ```
 
-```powershell
-# Windows
-irm https://raw.githubusercontent.com/Cold104/smartcontext/main/install.ps1 | iex
-
-# Pin version / alternate repo
-$env:SMARTCONTEXT_REPO = "Cold104/smartcontext-core"
-$env:SMARTCONTEXT_VERSION = "v1.2.1"
-.\install.ps1
-```
-
-Scripts live at repo root: [`install.sh`](../../install.sh), [`install.ps1`](../../install.ps1).
-They download the matching Release asset (`darwin/arm64`, `linux/amd64`,
-`windows/amd64`) and print a ready-to-paste `mcp.json` snippet.
-
-**From source** (Go 1.22+):
+**From source:**
 
 ```powershell
-Set-Location go
 # Windows: GUI subsystem avoids a console flash under Cursor
 go build -ldflags="-H windowsgui" -o smartcontext.exe ./cmd/smartcontext
 # Linux / macOS:
@@ -105,5 +92,6 @@ Details: [`PREFIX_CACHE_PACK.md`](PREFIX_CACHE_PACK.md).
 
 ## Release automation
 
-Cutting Core binaries: [`../../RELEASE.md`](../../RELEASE.md) ·
-workflow [`.github/workflows/release.yml`](../../.github/workflows/release.yml).
+Pushing a `v*` tag runs [`.github/workflows/release.yml`](../.github/workflows/release.yml),
+which builds Linux, macOS, and Windows binaries and attaches them to a GitHub
+Release.

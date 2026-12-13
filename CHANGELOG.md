@@ -4,6 +4,28 @@
 
 Bug fixes + minimal Pro hooks (no new Core features).
 
+### Documentation and repository
+
+- README rewritten for public use: install (releases, `go install`, source),
+  setup for Cursor, Claude Code, and Codex, tool and configuration reference.
+- Removed machine-specific paths and internal planning notes from docs; fixed
+  links that pointed outside this repository.
+- SECURITY.md now uses GitHub private vulnerability reporting.
+
+### Removed
+
+- Remote telemetry upload code (`SMARTCONTEXT_TELEMETRY_UPLOAD`,
+  `SMARTCONTEXT_TELEMETRY_ENDPOINT`, install ID, pending buffer). It was never
+  wired into the pack path. Core now has no network code, and a test enforces
+  that no Core package imports `net`.
+
+### Added
+
+- `SMARTCONTEXT_TELEMETRY_DIR`: choose the folder for local telemetry
+  (`events.jsonl`). Default remains `<SMARTCONTEXT_HOME>/telemetry`.
+- Added a tag-triggered release workflow (Linux, macOS, Windows binaries with
+  checksums), Dependabot, and issue templates.
+
 ### Fixed
 
 - **Sticky carry-over:** persisted session sticky names are reused only when the
@@ -39,7 +61,7 @@ Bug fixes + minimal Pro hooks (no new Core features).
 
 ## [1.3.0] — 2026-10-04
 
-G-1 Prompt-Cache Aligned stable reuse. Publication gate **OPEN for Core only**.
+G-1 Prompt-Cache Aligned stable reuse.
 
 ### Added / changed
 
@@ -54,7 +76,7 @@ G-1 Prompt-Cache Aligned stable reuse. Publication gate **OPEN for Core only**.
 
 ## [1.2.1] — 2026-10-04
 
-Post-1.2 latency harden + trajectory/opt-out lock. Publication gate **CLOSED**.
+Post-1.2 latency harden + trajectory/opt-out lock.
 
 ### Added / changed
 
@@ -76,7 +98,7 @@ Post-1.2 latency harden + trajectory/opt-out lock. Publication gate **CLOSED**.
 
 ## [1.2.0] — 2026-10-04
 
-RC engineering gaps (Phases 1–3). Publication gate **CLOSED**.
+RC engineering gaps (Phases 1–3).
 
 1.1.2 toolchain/hygiene items are **rolled into this 1.2.0 cut** (no separate
 `v1.1.2` tag); changelog section kept below for traceability.
@@ -109,7 +131,7 @@ RC engineering gaps (Phases 1–3). Publication gate **CLOSED**.
 ## [1.1.2] — 2026-10-04 (rolled into 1.2.0)
 
 Toolchain parity + root hygiene. Shipped as part of **1.2.0** (no standalone
-tag). Publication gate **CLOSED**.
+tag).
 
 ### Added / changed
 
@@ -173,8 +195,8 @@ Default `pack_context` JSON is unchanged when orchestration flags are off.
 
 ## [1.1.1] — 2026-10-03
 
-Industry-demand alignment (KV/prefix-cache + observation masking). Publication
-gate **CLOSED** — engineering notes only.
+Industry-demand alignment (KV/prefix-cache + observation masking).
+
 
 ### Added / changed
 
@@ -197,8 +219,6 @@ gate **CLOSED** — engineering notes only.
 
 SmartContext **1.1** Go MCP POC: singular Go binary with MCP as the primary
 entry. Python package **`0.2.0b2`** remains in-tree for reference and gates.
-Publication gate **CLOSED** — engineering/product notes only; no patent claim
-language.
 
 ### Added
 

@@ -449,19 +449,19 @@ func fatalf(format string, args ...any) {
 func renderMarkdown(r report, repackHit bool) string {
 	var b strings.Builder
 	b.WriteString("# SmartContext 1.1 Go POC evaluation results\n\n")
+	b.WriteString("> Historical evaluation, captured before Core was extracted from the SmartContext monorepo. References to Python files and other docs point to that earlier codebase and are not in this repository.\n\n")
 	b.WriteString(fmt.Sprintf("**Version:** `%s`  \n", r.Version))
 	b.WriteString(fmt.Sprintf("**Captured:** %s (UTC)  \n", r.CapturedAt))
 	b.WriteString(fmt.Sprintf("**Host note:** %s  \n", r.HostNote))
-	b.WriteString("**Publication gate:** CLOSED — local POC QA only; no Python parity claim.\n\n")
+	b.WriteString("\n")
 
 	b.WriteString("## Prior eval methodology (reused shape)\n\n")
-	b.WriteString("Modeled on existing SmartContext evidence / harness patterns (not Lathe stack-eval LLM ingest):\n\n")
-	b.WriteString("- **Token / role benchmarks** — gold skill lists per task prompt, recall@k / hit-rate (`Repos/smartcontext/src/smartcontext/core/token_benchmark.py`, `role_token_benchmark.py`).\n")
+	b.WriteString("Modeled on existing SmartContext evidence / harness patterns:\n\n")
+	b.WriteString("- **Token / role benchmarks** — gold skill lists per task prompt, recall@k / hit-rate (`token_benchmark.py`, `role_token_benchmark.py`).\n")
 	b.WriteString("- **Case studies A/B** — cold empty catalog vs pre-seeded roots; pack + lifecycle refine/factory (`docs/CASE_STUDIES_SKILLS.md`, `tests/test_case_studies_skills.py`).\n")
 	b.WriteString("- **Eval hygiene** — isolated `SMARTCONTEXT_SKILL_ROOTS` / home; do not mix warm-home numbers (`docs/EVAL_HYGIENE.md`).\n")
 	b.WriteString("- **Latency budget docs** — local pack wall-clock, no pre-flight LLM (`docs/LATENCY.md`); Python Core micro-bench under `Docs/EVIDENCE/`.\n")
 	b.WriteString("- **Diehard ladder** — held-out success rate under skill-gated solver (Temp stamp pointer in `docs/DIEHARD_EVAL.md`) — **not** re-run here.\n")
-	b.WriteString("- **Alpha / Lathe stack-eval** — ingest latency + token reduction (`Docs/EVIDENCE/ALPHA_EVAL_v0.1.0-alpha.3.md`) — methodology reference only; out of scope for Go pack POC.\n\n")
 
 	b.WriteString("## Headline metrics\n\n")
 	b.WriteString("| Metric | Value |\n|--------|------:|\n")
@@ -548,13 +548,12 @@ func renderMarkdown(r report, repackHit bool) string {
 	b.WriteString("| Session start / Canvas / telemetry | Stubs only |\n")
 	b.WriteString("| Token-reduction % vs naïve corpus | Naive tokens + budget_pct on pack result |\n")
 	b.WriteString("| Diehard held-out ladder / SWE-bench | Not run |\n")
-	b.WriteString("| Lathe stack-eval ingest | Out of scope |\n")
-	b.WriteString("| Core micro-bench Budget.for_ci gates | Ported — go/docs/LATENCY.md |\n\n")
+	b.WriteString("| Core micro-bench Budget.for_ci gates | Ported — docs/LATENCY.md |\n\n")
 
 	b.WriteString("## How to reproduce\n\n")
 	b.WriteString("```powershell\n")
-	b.WriteString("Set-Location -Path 'F:\\Projects\\SmartContext\\Repos\\smartcontext\\go'\n")
-	b.WriteString("go test ./internal/core/ -run TestPocEval -count=1 -v\n")
+	b.WriteString("Set-Location -Path 'path\\to\\smartcontext-core'\n")
+	b.WriteString("go test ./core/ -run TestPocEval -count=1 -v\n")
 	b.WriteString("go test ./...\n")
 	b.WriteString("go run ./scripts/eval_poc.go\n")
 	b.WriteString("# refreshes docs/POC_EVAL_RESULTS.md + docs/poc_eval_results.json\n")
@@ -566,6 +565,6 @@ func renderMarkdown(r report, repackHit bool) string {
 	b.WriteString("3. **Telemetry emit** for pack latency / budget_tokens / scrub counts (local JSONL only).\n")
 
 	b.WriteString("\n---\n\n")
-	b.WriteString(fmt.Sprintf("_Raw JSON: [`poc_eval_results.json`](poc_eval_results.json) · harness: `scripts/eval_poc.go` · tests: `internal/core/poc_eval_test.go`_\n"))
+	b.WriteString(fmt.Sprintf("_Raw JSON: [`poc_eval_results.json`](poc_eval_results.json) · harness: `scripts/eval_poc.go` · tests: `core/poc_eval_test.go`_\n"))
 	return b.String()
 }

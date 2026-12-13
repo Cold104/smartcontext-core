@@ -1,6 +1,6 @@
 // Package lifecycle holds triage, aliases, telemetry, session, and refine
-// glue between MCP tools and Core. Forge/Lathe stays out of this package.
-// Skill factory writes live in internal/factory (consent-gated).
+// glue between MCP tools and Core. Pro features stay out of this package.
+// Skill factory writes are not part of Core.
 package lifecycle
 
 import (

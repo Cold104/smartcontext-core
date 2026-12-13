@@ -9,10 +9,11 @@ import (
 func RenderMarkdown(r Report) string {
 	var b strings.Builder
 	b.WriteString("# SmartContext Go corpus + telemetry evaluation\n\n")
+	b.WriteString("> Historical evaluation, captured before Core was extracted from the SmartContext monorepo. References to Python files and other docs point to that earlier codebase and are not in this repository.\n\n")
 	b.WriteString(fmt.Sprintf("**Version:** `%s`  \n", r.Version))
 	b.WriteString(fmt.Sprintf("**Captured:** %s (UTC)  \n", r.CapturedAt))
 	b.WriteString(fmt.Sprintf("**Host note:** %s  \n", r.HostNote))
-	b.WriteString(fmt.Sprintf("**Publication gate:** %s\n\n", r.PublicationGate))
+	b.WriteString("\n")
 
 	b.WriteString("## Prior test types (inventory)\n\n")
 	b.WriteString("| Type | Python / docs path | Go status in this run |\n")
@@ -23,10 +24,9 @@ func RenderMarkdown(r Report) string {
 	b.WriteString("| Refund receipt / pack aggregates | `telemetry.build_refund_receipt`, `metrics_summary` | **N/A** — missing on Go |\n")
 	b.WriteString("| Case studies A/B cold vs seeded | `docs/CASE_STUDIES_SKILLS.md`, `tests/test_case_studies_skills.py` | **Partial** — empty vs seeded pack only |\n")
 	b.WriteString("| Eval hygiene (isolated roots/home) | `docs/EVAL_HYGIENE.md` | **Applied** |\n")
-	b.WriteString("| Latency budgets (pack wall-clock) | `go/docs/LATENCY.md`, Core `Budget.for_ci` | **Ported** — native `TestLatencyBudgets` + CI 2× benches |\n")
+	b.WriteString("| Latency budgets (pack wall-clock) | `docs/LATENCY.md`, Core `Budget.for_ci` | **Ported** — native `TestLatencyBudgets` + CI 2× benches |\n")
 	b.WriteString("| Diehard held-out ladder | `docs/DIEHARD_EVAL.md` | **N/A** — not run |\n")
-	b.WriteString("| Lathe / alpha stack-eval ingest | `docs/evidence/ALPHA_EVAL_*.md`, `Docs/EVIDENCE/` | **N/A** — out of scope |\n")
-	b.WriteString("| Go POC fixture eval | `go/scripts/eval_poc.go`, `go/docs/POC_EVAL_RESULTS.md` | Prior sibling harness; this expands corpora |\n\n")
+	b.WriteString("| Go POC fixture eval | `scripts/eval_poc.go`, `docs/POC_EVAL_RESULTS.md` | Prior sibling harness; this expands corpora |\n\n")
 
 	b.WriteString("## Headline metrics (Go, this run)\n\n")
 	b.WriteString("| Metric | Token suite | Role suite |\n|--------|------------:|-----------:|\n")
@@ -93,8 +93,8 @@ func RenderMarkdown(r Report) string {
 
 	b.WriteString("## How to reproduce\n\n")
 	b.WriteString("```powershell\n")
-	b.WriteString("Set-Location -Path 'F:\\Projects\\SmartContext\\Repos\\smartcontext\\go'\n")
-	b.WriteString("go test ./internal/eval/ -count=1 -v\n")
+	b.WriteString("Set-Location -Path 'path\\to\\smartcontext-core'\n")
+	b.WriteString("go test ./eval/ -count=1 -v\n")
 	b.WriteString("go run ./scripts/eval_corpus_telemetry.go\n")
 	b.WriteString("# refreshes docs/CORPUS_TELEMETRY_EVAL.md + docs/corpus_telemetry_eval.json\n")
 	b.WriteString("# + docs/corpus_telemetry_run.jsonl\n")
@@ -102,7 +102,7 @@ func RenderMarkdown(r Report) string {
 
 	b.WriteString("---\n\n")
 	b.WriteString("_Raw JSON: [`corpus_telemetry_eval.json`](corpus_telemetry_eval.json) · ")
-	b.WriteString("harness: `internal/eval` + `scripts/eval_corpus_telemetry.go`_\n")
+	b.WriteString("harness: `eval` + `scripts/eval_corpus_telemetry.go`_\n")
 	return b.String()
 }
 

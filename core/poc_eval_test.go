@@ -15,7 +15,7 @@ import (
 
 // POC eval fixtures mirror Python token_benchmark.STANDARD_TASKS shape
 // (gold skill names + distractors) at a smaller POC scale.
-// See: Repos/smartcontext/src/smartcontext/core/token_benchmark.py
+// Modeled on the pre-extract Python token benchmark (not in this repository).
 
 type evalTask struct {
 	id       string

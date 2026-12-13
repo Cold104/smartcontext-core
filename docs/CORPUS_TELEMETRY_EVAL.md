@@ -1,10 +1,10 @@
 # SmartContext Go corpus + telemetry evaluation
 
+> Historical evaluation, captured before Core was extracted from the SmartContext monorepo. References to Python files and other docs point to that earlier codebase and are not in this repository.
+
 **Version:** `1.2.1`  
 **Captured:** 2026-10-04T15:40:52Z (UTC)  
 **Host note:** Windows local corpus+telemetry eval; isolated SMARTCONTEXT_HOME + SKILL_ROOTS  
-**Publication gate:** CLOSED — local measurement only; no Python parity / publication claim
-
 ## Prior test types (inventory)
 
 | Type | Python / docs path | Go status in this run |
@@ -15,10 +15,9 @@
 | Refund receipt / pack aggregates | `telemetry.build_refund_receipt`, `metrics_summary` | **N/A** — missing on Go |
 | Case studies A/B cold vs seeded | `docs/CASE_STUDIES_SKILLS.md`, `tests/test_case_studies_skills.py` | **Partial** — empty vs seeded pack only |
 | Eval hygiene (isolated roots/home) | `docs/EVAL_HYGIENE.md` | **Applied** |
-| Latency budgets (pack wall-clock) | `go/docs/LATENCY.md`, Core `Budget.for_ci` | **Ported** — native `TestLatencyBudgets` + CI 2× benches |
+| Latency budgets (pack wall-clock) | `docs/LATENCY.md`, Core `Budget.for_ci` | **Ported** — native `TestLatencyBudgets` + CI 2× benches |
 | Diehard held-out ladder | `docs/DIEHARD_EVAL.md` | **N/A** — not run |
-| Lathe / alpha stack-eval ingest | `docs/evidence/ALPHA_EVAL_*.md`, `Docs/EVIDENCE/` | **N/A** — out of scope |
-| Go POC fixture eval | `go/scripts/eval_poc.go`, `go/docs/POC_EVAL_RESULTS.md` | Prior sibling harness; this expands corpora |
+| Go POC fixture eval | `scripts/eval_poc.go`, `docs/POC_EVAL_RESULTS.md` | Prior sibling harness; this expands corpora |
 
 ## Headline metrics (Go, this run)
 
@@ -101,15 +100,15 @@ Methodology deltas (not apples-to-apples): Go pack markdown includes scrub/secur
 - Python case studies refine_scan + factory apply + Canvas CTA — Go case study is cold empty vs seeded pack only
 - Python include_security_report=False for token gate — Go pack markdown always includes scrub report lines (methodology delta)
 - Python .cursor/rules/*.mdc in token fixture — Go discover is SKILL.md-only in this harness
-- Diehard held-out ladder / Lathe stack-eval ingest — out of scope
-- Core micro-bench Budget.for_ci latency gates — ported (go/docs/LATENCY.md; TestLatencyBudgets + CI benches)
+- Diehard held-out ladder — out of scope
+- Core micro-bench Budget.for_ci latency gates — ported (docs/LATENCY.md; TestLatencyBudgets + CI benches)
 - Remote / upload telemetry lifecycle — intentionally not required; local JSONL only
 
 ## How to reproduce
 
 ```powershell
-Set-Location -Path 'F:\Projects\SmartContext\Repos\smartcontext\go'
-go test ./internal/eval/ -count=1 -v
+Set-Location -Path 'path\to\smartcontext-core'
+go test ./eval/ -count=1 -v
 go run ./scripts/eval_corpus_telemetry.go
 # refreshes docs/CORPUS_TELEMETRY_EVAL.md + docs/corpus_telemetry_eval.json
 # + docs/corpus_telemetry_run.jsonl
@@ -117,4 +116,4 @@ go run ./scripts/eval_corpus_telemetry.go
 
 ---
 
-_Raw JSON: [`corpus_telemetry_eval.json`](corpus_telemetry_eval.json) · harness: `internal/eval` + `scripts/eval_corpus_telemetry.go`_
+_Raw JSON: [`corpus_telemetry_eval.json`](corpus_telemetry_eval.json) · harness: `eval` + `scripts/eval_corpus_telemetry.go`_
