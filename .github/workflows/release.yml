@@ -34,9 +34,9 @@ jobs:
           name="smartcontext_${GITHUB_REF_NAME}_${GOOS}_${GOARCH}"
           mkdir -p "dist/$name"
           if [ "$GOOS" = "windows" ]; then
-            go build -trimpath -ldflags="-s -w -H windowsgui" -o "dist/$name/smartcontext.exe" ./cmd/smartcontext
+            go build -trimpath -ldflags="-s -w -H windowsgui -X github.com/Cold104/smartcontext-core/version.Version=${GITHUB_REF_NAME#v}" -o "dist/$name/smartcontext.exe" ./cmd/smartcontext
           else
-            go build -trimpath -ldflags="-s -w" -o "dist/$name/smartcontext" ./cmd/smartcontext
+            go build -trimpath -ldflags="-s -w -X github.com/Cold104/smartcontext-core/version.Version=${GITHUB_REF_NAME#v}" -o "dist/$name/smartcontext" ./cmd/smartcontext
           fi
           cp LICENSE NOTICE README.md "dist/$name/"
           cd dist

@@ -5,4 +5,4 @@ package version
 // Default matches the repo tip; release.yml stamps via:
 //
 //	-ldflags="-X github.com/Cold104/smartcontext-core/version.Version=<semver>"
-var Version = "1.3.0"
+var Version = "1.3.1"

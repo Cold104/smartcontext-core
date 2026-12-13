@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
-Bug fixes + minimal Pro hooks (no new Core features).
+## [1.3.1] — 2026-12-13
+
+Bug fixes, public repository cleanup, removal of remote telemetry, a
+telemetry folder setting, and minimal hooks for Pro.
 
 ### Documentation and repository
 
