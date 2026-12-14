@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added (API)
+
+- `ServerOptions.PreparePack`: an optional hook that may adjust or reject a
+  `pack_context` request before any skill file is read. A returned error sets
+  `isError`; `clear_sticky` and telemetry are skipped.
+
+### Fixed
+
+- Triage pins and deprecations are merged with `PinnedNames` / `ExcludeNames`
+  already set on the request instead of replacing them.
+
 ## [1.3.2] — 2026-12-13
 
 ### Fixed

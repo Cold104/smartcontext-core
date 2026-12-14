@@ -31,7 +31,10 @@ func PackContext(req core.PackRequest) core.PackResult {
 			}
 		}
 		prefs := LoadTriagePrefs(home)
-		req.PinnedNames, req.ExcludeNames = triageNames(prefs)
+		pinned, excluded := triageNames(prefs)
+		// Merge with caller-set names (e.g. a PreparePack policy) rather than replace them.
+		req.PinnedNames = append(req.PinnedNames, pinned...)
+		req.ExcludeNames = append(req.ExcludeNames, excluded...)
 		req.ReserveTokens = offloadHintReserve(req)
 
 		start := time.Now()
