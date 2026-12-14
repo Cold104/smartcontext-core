@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.3] — 2026-12-13
+
 ### Added (API)
 
 - `ServerOptions.PreparePack`: an optional hook that may adjust or reject a
