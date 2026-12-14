@@ -30,7 +30,15 @@ type ServerOptions struct {
 	// core.ReplaceMarkdownStable. It must be deterministic for a given item set
 	// to keep the prompt-cache prefix byte-stable.
 	PostProcessStable StablePostProcessor
+	// PreparePack, when non-nil, may adjust a pack_context request before any
+	// skill file is read (e.g. a Pro policy that filters roots or excludes
+	// names). A non-nil error rejects the call with isError and its message;
+	// nothing is packed and no lifecycle state changes.
+	PreparePack PackPreparer
 }
+
+// PackPreparer adjusts or rejects a pack request before packing.
+type PackPreparer func(req *core.PackRequest) error
 
 // StablePostProcessor returns the markdown_stable to use for a pack. Returning
 // plain.MarkdownStable unchanged is a no-op.
@@ -108,7 +116,7 @@ func RegisterCoreTools(server *mcp.Server, opt ServerOptions) {
 			"Session sticky_names keep goal skills across mid-task re-packs (clear_sticky to reset). " +
 			"format=json omits duplicate markdown text content (less stdio). " +
 			"Optional roots; pointer_handoff / ast_filter require a Pro enricher hook.",
-	}, makeHandlePackContext(opt.EnrichPack, opt.PostProcessStable))
+	}, makeHandlePackContext(opt))
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "discover_skills",
@@ -148,7 +156,7 @@ func RegisterCoreTools(server *mcp.Server, opt ServerOptions) {
 	}
 }
 
-func makeHandlePackContext(enrich PackEnricher, postStable StablePostProcessor) func(
+func makeHandlePackContext(opt ServerOptions) func(
 	ctx context.Context,
 	req *mcp.CallToolRequest,
 	args packArgs,
@@ -160,6 +168,7 @@ func makeHandlePackContext(enrich PackEnricher, postStable StablePostProcessor) 
 	) (*mcp.CallToolResult, any, error) {
 		_ = ctx
 		_ = req
+		enrich, postStable := opt.EnrichPack, opt.PostProcessStable
 
 		if args.Task == "" {
 			return &mcp.CallToolResult{
@@ -173,10 +182,6 @@ func makeHandlePackContext(enrich PackEnricher, postStable StablePostProcessor) 
 		format := strings.ToLower(strings.TrimSpace(args.Format))
 		if format != "" && format != "full" && format != "json" {
 			return toolError(fmt.Sprintf("unknown format %q (want full or json)", args.Format)), nil, nil
-		}
-
-		if args.ClearSticky {
-			_ = lifecycle.ClearStickyNames(lifecycle.Home(""))
 		}
 
 		packReq := core.PackRequest{
@@ -193,6 +198,15 @@ func makeHandlePackContext(enrich PackEnricher, postStable StablePostProcessor) 
 			ASTFilter:      args.ASTFilter,
 			ASTPaths:       args.ASTPaths,
 			ASTLanguage:    args.ASTLanguage,
+		}
+
+		if opt.PreparePack != nil {
+			if err := opt.PreparePack(&packReq); err != nil {
+				return toolError(err.Error()), nil, nil
+			}
+		}
+		if args.ClearSticky {
+			_ = lifecycle.ClearStickyNames(lifecycle.Home(""))
 		}
 
 		plain := lifecycle.PackContext(packReq)
