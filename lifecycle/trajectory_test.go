@@ -144,6 +144,7 @@ func TestFiveTurnStableHashStickyStable(t *testing.T) {
 	for i, task := range trajectoryDriftTurns {
 		res := PackContext(core.PackRequest{
 			Task: task, TopN: 3, BudgetTokens: 4000, IncludeBodies: true,
+			StickyNames: []string{"goal-skill", "noise-skill", "filler-skill"},
 		})
 		if i == 0 {
 			firstStable = res.MarkdownStable
@@ -239,6 +240,7 @@ func TestTightBudgetTrajectoryNeedlePolicy(t *testing.T) {
 	const tightBudget = 180
 	tight := PackContext(core.PackRequest{
 		Task: trajectoryDriftTurns[2], TopN: 2, BudgetTokens: tightBudget, IncludeBodies: true,
+		StickyNames: []string{"goal-skill"}, // drifted task: only explicit names keep precedence
 	})
 	if tight.BudgetTokens != tightBudget {
 		t.Fatalf("budget_tokens=%d want %d", tight.BudgetTokens, tightBudget)

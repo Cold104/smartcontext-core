@@ -86,9 +86,10 @@ func TestStickyWithinTTLSurvivesPhrasingDrift(t *testing.T) {
 	home := stickyExpiryFixture(t)
 	writeStickyState(t, home, []string{"goal-skill"}, HashTask("goal objective workflow"),
 		time.Now().Add(-5*time.Minute))
-	res := PackContext(core.PackRequest{Task: noiseTask, TopN: 1, BudgetTokens: 4000})
-	if !containsName(res.SelectedNames, "goal-skill") {
-		t.Fatalf("mid-task drift within TTL should keep sticky: %v", res.SelectedNames)
+	// Carried names use free slots only, behind the fresh hit.
+	res := PackContext(core.PackRequest{Task: noiseTask, TopN: 2, BudgetTokens: 4000})
+	if len(res.SelectedNames) != 2 || res.SelectedNames[0] != "noise-skill" || res.SelectedNames[1] != "goal-skill" {
+		t.Fatalf("mid-task drift within TTL should keep sticky behind fresh hits: %v", res.SelectedNames)
 	}
 }
 

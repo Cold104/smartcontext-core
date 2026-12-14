@@ -327,6 +327,29 @@ func FormatOffloadRecallHint(home string) string {
 	return b.String()
 }
 
+// formatOffloadRecallHintWithin is the recall hint limited to maxBytes: the full
+// form when it fits, else paths only (as many as fit), else "".
+func formatOffloadRecallHintWithin(home string, maxBytes int) string {
+	full := FormatOffloadRecallHint(home)
+	if full == "" || len(full) <= maxBytes {
+		return full
+	}
+	out := "## Tool-result recall\n\nRe-read with skill **tool-result-recall**.\n\n"
+	fits := false
+	for _, p := range LoadOffloadPointers(home) {
+		line := fmt.Sprintf("- **path**: `%s`\n", p.Path)
+		if len(out)+len(line) > maxBytes {
+			break
+		}
+		out += line
+		fits = true
+	}
+	if !fits {
+		return ""
+	}
+	return out
+}
+
 func sanitizeOffloadLabel(s string) string {
 	s = strings.TrimSpace(strings.ToLower(s))
 	var b strings.Builder

@@ -30,17 +30,14 @@ func TestRankIDFNameBoostBeatsDescriptionOnly(t *testing.T) {
 	}
 }
 
-func TestRankZeroHitKeepsDiscoveryOrder(t *testing.T) {
+func TestRankZeroHitSelectsNothing(t *testing.T) {
 	entries := []Entry{
 		{Name: "aaa", Kind: "skill", Description: "alpha", Path: "/a", OS: "any"},
 		{Name: "zzz", Kind: "skill", Description: "omega", Path: "/z", OS: "any"},
 	}
 	ranked := rankAndSelect(entries, "qqqqxxxx", 2)
-	if len(ranked) != 2 {
-		t.Fatalf("len=%d", len(ranked))
-	}
-	if ranked[0].entry.Name != "aaa" || ranked[1].entry.Name != "zzz" {
-		t.Fatalf("expected discovery order, got %#v", ranked)
+	if len(ranked) != 0 {
+		t.Fatalf("zero-score skills must not pad the selection: %#v", ranked)
 	}
 }
 

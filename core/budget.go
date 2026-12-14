@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode/utf8"
 )
 
 // Absolute plan-mode / lifecycle tier token caps (hard budgets).
@@ -13,6 +14,16 @@ const (
 	BudgetTierBalanced   = 2000
 	BudgetTierMax        = 8000
 )
+
+// BudgetPolicyMax is the hard cap on any resolved budget, including explicit
+// budget_tokens, budget_pct and the legacy naive fractions.
+const BudgetPolicyMax = BudgetTierMax
+
+// compactTailBelow is the budget under which the call-context and security
+// tail is rendered in compact form (it would otherwise crowd out the skills).
+const compactTailBelow = 512
+
+func compactTail(b BudgetResolution) bool { return b.BudgetTokens < compactTailBelow }
 
 // Fraction-of-naive dial (legacy). Mirrors Python NAIVE_BUDGET_PRESETS for
 // minimum/maximum. Prefer absolute tiers (super_saver|balanced|max|auto) for
@@ -49,6 +60,9 @@ type BudgetResolution struct {
 	BudgetPreset string  `json:"budget_preset,omitempty"`
 	EmptyCatalog bool    `json:"empty_catalog"`
 	Mode         string  `json:"mode"`
+	// RequestedTokens is set when the request resolved above BudgetPolicyMax
+	// and BudgetTokens was capped.
+	RequestedTokens int `json:"requested_tokens,omitempty"`
 }
 
 // EstimateTokens is a heuristic (~4 chars/token). No model tokenizer required.
@@ -111,7 +125,18 @@ func AutoBudgetTokens(task string, catalogSize int) int {
 //
 // Absolute tiers: super_saver|balanced|max|auto (+ small|medium|large aliases).
 // Legacy naive fractions: minimum|maximum (or budget_pct).
+//
+// Every mode is capped at BudgetPolicyMax.
 func ResolveBudget(entries []Entry, task string, preset string, budgetPct float64, budgetTokens int) (BudgetResolution, error) {
+	res, err := resolveBudget(entries, task, preset, budgetPct, budgetTokens)
+	if err == nil && res.BudgetTokens > BudgetPolicyMax {
+		res.RequestedTokens = res.BudgetTokens
+		res.BudgetTokens = BudgetPolicyMax
+	}
+	return res, err
+}
+
+func resolveBudget(entries []Entry, task string, preset string, budgetPct float64, budgetTokens int) (BudgetResolution, error) {
 	absoluteSet := budgetTokens > 0
 	pctSet := budgetPct > 0
 	preset = strings.TrimSpace(strings.ToLower(preset))
@@ -122,6 +147,16 @@ func ResolveBudget(entries []Entry, task string, preset string, budgetPct float6
 	}
 	if pctSet && presetSet {
 		return BudgetResolution{}, fmt.Errorf("preset and budget_pct are mutually exclusive")
+	}
+
+	if _, legacy := NaiveBudgetPresets[preset]; presetSet && !legacy && !IsAbsoluteBudgetTier(preset) {
+		return BudgetResolution{}, fmt.Errorf("invalid budget preset %q", preset)
+	}
+	if budgetPct < 0 || budgetPct > 100 {
+		return BudgetResolution{}, fmt.Errorf("budget_pct must be in (0, 100]; got %v", budgetPct)
+	}
+	if budgetTokens < 0 {
+		return BudgetResolution{}, fmt.Errorf("budget_tokens must be positive; got %d", budgetTokens)
 	}
 
 	if absoluteSet {
@@ -227,23 +262,51 @@ func estimateNaiveTokens(entries []Entry, task string) int {
 	return EstimateTokens(b.String())
 }
 
-// fitItemsToBudget keeps ranked cards (and optional bodies) under budget_tokens.
-func fitItemsToBudget(task string, selected []scoredEntry, budgetTokens int, includeBodies bool, bodyChars int, redact bool) ([]PackItem, int, ScrubReport) {
-	if bodyChars <= 0 {
-		bodyChars = DefaultBodyChars
+// fitter renders packs to measure their real size: the budget covers the whole
+// markdown (stable header, cards, bodies, call context and security tail).
+type fitter struct {
+	task          string
+	version       string
+	roots         []string
+	budget        BudgetResolution
+	reserveTokens int
+	includeBodies bool
+	bodyChars     int
+	redact        bool
+}
+
+// measuredScanTime stands in for ScrubReport.ScannedAt while measuring: the
+// real timestamp has a variable width, which must not change what fits.
+const measuredScanTime = "2006-01-02T15:04:05.999999999Z"
+
+// dynamicQuantumBytes rounds the measured dynamic tail up, so small wording
+// changes in the task rarely move body truncation (and so markdown_stable).
+const dynamicQuantumBytes = 256
+
+func (f fitter) limitBytes() int { return f.budget.BudgetTokens * 4 }
+
+// size is an upper bound on the rendered markdown bytes for items.
+func (f fitter) size(items []PackItem, scrub ScrubReport) int {
+	scrub.ScannedAt = measuredScanTime
+	dyn := len(formatPackMarkdownDynamic(f.task, items, CollectRelatedNames(items), f.roots, false, f.budget, f.budget.BudgetTokens, scrub))
+	if !compactTail(f.budget) {
+		dyn = (dyn + dynamicQuantumBytes - 1) / dynamicQuantumBytes * dynamicQuantumBytes
 	}
-	report := emptyScrubReport(redact)
-	header := fmt.Sprintf("# SmartContext pack\nTask: %s\nBudget: %d tokens\n", task, budgetTokens)
-	used := EstimateTokens(header)
+	return len(formatPackMarkdownStable(items, f.version, false)) + dyn + 4*f.reserveTokens
+}
+
+// fit keeps candidates in order (cards, then optional bodies) while the whole
+// rendered pack stays within the budget. The first card may have its
+// description clipped to fit; when not even that fits, no item is returned.
+func (f fitter) fit(selected []scoredEntry) ([]PackItem, ScrubReport) {
+	if f.bodyChars <= 0 {
+		f.bodyChars = DefaultBodyChars
+	}
+	report := emptyScrubReport(f.redact)
 	items := make([]PackItem, 0, len(selected))
+	limit := f.limitBytes()
 
 	for _, s := range selected {
-		cardText := fmt.Sprintf("## [%s] %s\n%s\nPath: %s\n",
-			s.entry.Kind, s.entry.Name, s.entry.Description, s.entry.Path)
-		cardTokens := EstimateTokens(cardText)
-		if used+cardTokens > budgetTokens && len(items) > 0 {
-			break
-		}
 		item := PackItem{
 			Name:        s.entry.Name,
 			Kind:        s.entry.Kind,
@@ -253,31 +316,67 @@ func fitItemsToBudget(task string, selected []scoredEntry, budgetTokens int, inc
 			Related:     append([]string(nil), s.entry.Related...),
 			Sticky:      s.sticky,
 		}
-		if used+cardTokens > budgetTokens {
-			item.EstimatedTokens = cardTokens
-			items = append(items, item)
-			used += cardTokens
-			break
-		}
-
-		remaining := budgetTokens - used - cardTokens
-		if includeBodies && remaining > 40 {
-			raw := readBodySnippet(s.entry.Path, bodyChars)
-			body, bodyReport := ScrubBody(raw, s.entry.Name, s.entry.Path, redact)
-			mergeScrubReports(&report, bodyReport)
-			maxBodyChars := min(bodyChars, remaining*4)
-			if len(body) > maxBodyChars {
-				body = body[:maxBodyChars] + "\n… [truncated for token budget]"
-			}
-			item.Body = body
-			cardTokens += EstimateTokens(body)
-		}
-		item.EstimatedTokens = cardTokens
+		n := len(items)
 		items = append(items, item)
-		used += cardTokens
-		if used >= budgetTokens {
-			break
+		if over := f.size(items, report) - limit; over > 0 {
+			const mark = "…"
+			keep := len(item.Description) - over - len(mark)
+			if n > 0 || keep <= 0 {
+				items = items[:n]
+				break
+			}
+			items[n].Description = clipUTF8(item.Description, keep) + mark
 		}
+		if f.includeBodies {
+			if room := limit - f.size(items, report); room > 160 {
+				report = f.addBody(&items[n], items, report, room)
+			}
+		}
+		items[n].EstimatedTokens = EstimateTokens(formatPackItem(items[n]))
 	}
-	return items, used, report
+	return items, report
+}
+
+// addBody sets item.Body (an element of items) to as much of the scrubbed body
+// as room allows and returns the merged scrub report.
+func (f fitter) addBody(item *PackItem, items []PackItem, report ScrubReport, room int) ScrubReport {
+	const marker = "\n… [truncated for token budget]"
+	raw := readBodySnippet(item.Path, f.bodyChars)
+	full, bodyReport := ScrubBody(raw, item.Name, item.Path, f.redact)
+	merged := report
+	mergeScrubReports(&merged, bodyReport)
+
+	keep := min(len(full), room)
+	for range 8 {
+		body := full
+		if keep < len(full) {
+			body = clipUTF8(full, keep-len(marker))
+			if body == "" {
+				break
+			}
+			body += marker
+		}
+		item.Body = body
+		over := f.size(items, merged) - f.limitBytes()
+		if over <= 0 {
+			return merged
+		}
+		keep = min(keep, len(body)) - over
+	}
+	item.Body = ""
+	return report
+}
+
+// clipUTF8 cuts s to at most n bytes without splitting a rune.
+func clipUTF8(s string, n int) string {
+	if n <= 0 {
+		return ""
+	}
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }

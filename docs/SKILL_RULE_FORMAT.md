@@ -33,7 +33,8 @@ Extra:
 | Field | On | Notes |
 |-------|-----|--------|
 | `applies_to` | **rule** | Skill names, `tag:…`, or `*` — which skills this limits |
-| `governed_by` | **skill** | Rule names that constrain this workflow (optional; can be derived from rules) |
+| `governed_by` | **skill** | Rule names that constrain this workflow (optional; can be derived from rules); attaches those rules |
+| `alwaysApply` | **rule** | `true` attaches the rule to every pack, even when no skill matches (same as `applies_to: "*"`) |
 
 ### Example skill
 
