@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.2] — 2026-12-13
+
 ### Fixed
 
 - **Cross-task sticky no longer displaces fresh hits:** names persisted by a
