@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.3.4] — 2026-12-21
+
 ### Fixed (security)
 
 - The pack-time secret scrubber now also redacts Anthropic keys (`sk-ant-…`),
@@ -9,6 +11,12 @@
   Stripe secret and restricted keys (`sk_live_…`, `rk_test_…`), Google API keys
   (`AIza…`), GitHub fine-grained tokens (`github_pat_…`) and JSON Web Tokens.
   Hyphenated words such as `sk-learn` are not matched.
+
+### Changed
+
+- Dependencies: `modelcontextprotocol/go-sdk` 1.9.1, `golang.org/x/sys` 0.51.0;
+  GitHub Actions `checkout` v7, `setup-go` v7, `upload-artifact` v7,
+  `download-artifact` v8.
 
 ## [1.3.3] — 2026-12-13
 
