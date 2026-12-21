@@ -109,3 +109,51 @@ func TestPackContextScrubsIncludedBodies(t *testing.T) {
 		t.Fatalf("markdown missing security section:\n%s", res.Markdown)
 	}
 }
+
+// Fake keys are assembled from parts so this file holds no complete
+// key-shaped string for secret scanners to flag.
+func fakeKey(parts ...string) string { return strings.Join(parts, "") }
+
+func TestScrubBodyRedactsProviderKeys(t *testing.T) {
+	cases := []struct{ rule, secret string }{
+		{"anthropic_api_key", fakeKey("sk-", "ant-", "api03-", strings.Repeat("Ab1_", 10))},
+		{"openai_api_key", fakeKey("sk-", "proj-", strings.Repeat("Xy9-", 12))},
+		{"openai_api_key", fakeKey("sk-", strings.Repeat("A1b2", 12))},
+		{"stripe_secret_key", fakeKey("sk", "_live_", strings.Repeat("Q7", 12))},
+		{"stripe_secret_key", fakeKey("rk", "_test_", strings.Repeat("Z3", 12))},
+		{"google_api_key", fakeKey("AI", "za", strings.Repeat("Sy", 17), "B")},
+		{"github_fine_grained_pat", fakeKey("github", "_pat_", strings.Repeat("11AB", 6), "_", strings.Repeat("cd", 20))},
+		{"jwt", fakeKey("ey", "JhbGciOiJIUzI1NiJ9", ".", "ey", "JzdWIiOiIxMjM0NTY3ODkwIn0", ".", "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c")},
+	}
+	for _, c := range cases {
+		body := "config value: " + c.secret + " end"
+		out, report := ScrubBody(body, "k", "/tmp/k", true)
+		if strings.Contains(out, c.secret) {
+			t.Errorf("%s: secret not redacted: %s", c.rule, out)
+		}
+		if !strings.Contains(out, "[REDACTED:"+c.rule+"]") {
+			t.Errorf("%s: missing placeholder: %s", c.rule, out)
+		}
+		if report.TotalRedactions != 1 {
+			t.Errorf("%s: total_redactions=%d events=%+v", c.rule, report.TotalRedactions, report.Events)
+		}
+		if !strings.HasPrefix(out, "config value: ") || !strings.HasSuffix(out, " end") {
+			t.Errorf("%s: surrounding text changed: %s", c.rule, out)
+		}
+	}
+}
+
+func TestScrubBodyLeavesLookalikesAlone(t *testing.T) {
+	body := strings.Join([]string{
+		"pip install scikit-learn; import sk-learn style estimators",
+		"see task-runner-for-the-nightly-integration-suite",
+		"risk_test_plan and desk_live_view are not keys",
+		"AIza is a prefix; eyJ alone is not a token",
+		"header.payload.signature is a format, not a value",
+		"github_pat_short",
+	}, "\n")
+	out, report := ScrubBody(body, "docs", "/tmp/docs", true)
+	if report.TotalRedactions != 0 || out != body {
+		t.Fatalf("false positives: %+v\n%s", report.Events, out)
+	}
+}

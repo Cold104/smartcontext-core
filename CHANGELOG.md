@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed (security)
+
+- The pack-time secret scrubber now also redacts Anthropic keys (`sk-ant-…`),
+  OpenAI keys (`sk-proj-…`, `sk-svcacct-…`, `sk-admin-…` and legacy `sk-…`),
+  Stripe secret and restricted keys (`sk_live_…`, `rk_test_…`), Google API keys
+  (`AIza…`), GitHub fine-grained tokens (`github_pat_…`) and JSON Web Tokens.
+  Hyphenated words such as `sk-learn` are not matched.
+
 ## [1.3.3] — 2026-12-13
 
 ### Added (API)
