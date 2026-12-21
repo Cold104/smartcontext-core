@@ -63,6 +63,39 @@ var secretRules = []secretRule{
 		pattern:     regexp.MustCompile(`\b(ghp_[A-Za-z0-9]{36})\b`),
 	},
 	{
+		id:          "github_fine_grained_pat",
+		description: "GitHub fine-grained personal access token (github_pat_…)",
+		pattern:     regexp.MustCompile(`\b(github_pat_[A-Za-z0-9_]{22,255})`),
+	},
+	{
+		// Before openai_api_key: Anthropic keys also start with "sk-".
+		id:          "anthropic_api_key",
+		description: "Anthropic API key (sk-ant-…)",
+		pattern:     regexp.MustCompile(`\b(sk-ant-[A-Za-z0-9_-]{20,})`),
+	},
+	{
+		// Project/service/admin keys, or legacy keys: sk- and 32+ letters and
+		// digits with no hyphen, so hyphenated words like sk-learn never match.
+		id:          "openai_api_key",
+		description: "OpenAI API key (sk-proj-…, sk-…)",
+		pattern:     regexp.MustCompile(`\b(sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,})`),
+	},
+	{
+		id:          "stripe_secret_key",
+		description: "Stripe secret or restricted key (sk_live_…, rk_test_…)",
+		pattern:     regexp.MustCompile(`\b((?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,})`),
+	},
+	{
+		id:          "google_api_key",
+		description: "Google API key (AIza…)",
+		pattern:     regexp.MustCompile(`\b(AIza[0-9A-Za-z_-]{35})`),
+	},
+	{
+		id:          "jwt",
+		description: "JSON Web Token (eyJ….eyJ….signature)",
+		pattern:     regexp.MustCompile(`\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})`),
+	},
+	{
 		id:          "slack_token",
 		description: "Slack bot/user token (xox…)",
 		pattern:     regexp.MustCompile(`\b(xox[baprs]-[A-Za-z0-9-]{10,})\b`),
